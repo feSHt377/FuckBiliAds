@@ -34,6 +34,12 @@ import java.util.WeakHashMap;
  * builder {@code StoryActionHelper} (matched by method signature, not by name),
  * and it is attached to the topmost window so it stays visible above a dialog
  * based panel.
+ *
+ * <p>Lifecycle: the chip lives only while the share panel is open. A watchdog
+ * moves it onto the panel window once that window appears and hides it as soon
+ * as the panel window is gone. It must never re-attach itself to the story page
+ * after the panel closed — doing so used to leave an orphan chip floating above
+ * every following video until the app was restarted (issue #7).
  */
 public final class StoryShareMark {
 
@@ -48,6 +54,13 @@ public final class StoryShareMark {
 
     private static final String CHIP_TAG = "fuckbiliads.mark.v2";
     private static final int CHIP_BG = 0xF2FB7299;
+
+    /** Watchdog cadence and bounds. */
+    private static final int TICK_INTERVAL_MS = 400;
+    /** Grace window for the panel's own window to appear (~6s). */
+    private static final int PANEL_WAIT_TICKS = 15;
+    /** Total watchdog window (~60s); a panel open longer relies on the dismiss hook. */
+    private static final int MAX_TICKS = 150;
 
     private static final Map<Activity, View> CHIPS = new WeakHashMap<>();
 
@@ -184,8 +197,13 @@ public final class StoryShareMark {
         if (!FbaPrefs.shareMark()) {
             return;
         }
-        if (CHIPS.containsKey(activity)) {
-            return;
+        View existing = CHIPS.get(activity);
+        if (existing != null) {
+            if (existing.isAttachedToWindow()) {
+                return;
+            }
+            // Stale entry: the chip died together with a closed panel window.
+            CHIPS.remove(activity);
         }
         try {
             ViewGroup container = FbaRuntime.topWindow();
@@ -220,7 +238,9 @@ public final class StoryShareMark {
 
             container.addView(chip, layoutParams(activity));
             CHIPS.put(activity, chip);
-            keepOnTop(activity, chip);
+            // If the panel window already existed when the chip was added, it
+            // starts "on the panel": closing the panel must hide it right away.
+            keepOnTop(activity, chip, container != decorView(activity));
             // Safety net: never leave an orphan overlay behind.
             chip.postDelayed(() -> hide(activity), 120_000L);
             FbaLog.i("share mark chip shown in " + container.getClass().getName());
@@ -240,39 +260,107 @@ public final class StoryShareMark {
 
     /**
      * The share panel may open in its own dialog window after the trigger ran.
-     * Keep moving the chip onto whatever window is currently on top.
+     * Keep moving the chip onto whatever window is currently on top, and hide
+     * it once the panel window is gone. The old implementation re-attached the
+     * chip to the story page whenever the top window fell back to the decor,
+     * which resurrected the chip above subsequent videos after a quick panel
+     * close (issue #7).
      */
-    private static void keepOnTop(final Activity activity, final View chip) {
+    private static void keepOnTop(final Activity activity, final View chip,
+                                  boolean startsOnPanel) {
         final android.os.Handler handler = FbaRuntime.handler();
         if (handler == null) {
             return;
         }
-        final Runnable[] holder = new Runnable[1];
+        final boolean[] movedToPanel = {startsOnPanel};
         final int[] ticks = {0};
+        final Runnable[] holder = new Runnable[1];
         holder[0] = new Runnable() {
             @Override
             public void run() {
-                if (CHIPS.get(activity) != chip || ticks[0]++ > 15) {
-                    // Stop following after ~6s: otherwise the chip would be
-                    // re-attached to the page once the panel window is gone.
+                boolean entryAlive = CHIPS.get(activity) == chip;
+                boolean chipDetached = chip.getParent() != null && !chip.isAttachedToWindow();
+                ViewGroup top = FbaRuntime.topWindow();
+                ViewGroup decor = decorView(activity);
+                WatchdogAction action = watchdogAction(entryAlive, chipDetached, movedToPanel[0],
+                        top != null, top != null && top == decor,
+                        top != null && chip.getParent() == top, ticks[0]);
+                if (action == WatchdogAction.HIDE) {
+                    hide(activity);
                     return;
                 }
-                try {
-                    ViewGroup top = FbaRuntime.topWindow();
-                    if (top != null && chip.getParent() != top) {
+                if (action == WatchdogAction.MOVE && top != null) {
+                    try {
                         if (chip.getParent() instanceof ViewGroup) {
                             ((ViewGroup) chip.getParent()).removeView(chip);
                         }
                         top.addView(chip, layoutParams(activity));
+                        movedToPanel[0] = true;
                         FbaLog.d("share mark chip moved to " + top.getClass().getName());
+                    } catch (Throwable ignore) {
+                        // keep trying next tick
                     }
-                } catch (Throwable ignore) {
-                    // keep trying
                 }
-                handler.postDelayed(holder[0], 400L);
+                if (++ticks[0] <= MAX_TICKS) {
+                    handler.postDelayed(holder[0], TICK_INTERVAL_MS);
+                }
             }
         };
-        handler.postDelayed(holder[0], 400L);
+        handler.postDelayed(holder[0], TICK_INTERVAL_MS);
+    }
+
+    /**
+     * Pure decision for one watchdog tick, extracted so it can be unit-tested.
+     *
+     * @param entryAlive      the chip is still registered for this activity
+     * @param chipDetached    the chip has a parent but its window was destroyed
+     * @param movedToPanel    the chip was moved onto a window above the story page
+     * @param topAvailable    a top window could be resolved
+     * @param topIsPageDecor  the top window is the story activity's own decor view
+     * @param chipAlreadyOnTop the chip is already parented to the top window
+     * @param ticks           watchdog ticks elapsed so far
+     */
+    static WatchdogAction watchdogAction(boolean entryAlive, boolean chipDetached,
+                                         boolean movedToPanel, boolean topAvailable,
+                                         boolean topIsPageDecor, boolean chipAlreadyOnTop,
+                                         int ticks) {
+        if (!entryAlive) {
+            return WatchdogAction.KEEP;
+        }
+        if (chipDetached) {
+            // The window hosting the chip was destroyed underneath it.
+            return WatchdogAction.HIDE;
+        }
+        if (!topAvailable) {
+            return WatchdogAction.KEEP;
+        }
+        if (topIsPageDecor) {
+            if (movedToPanel) {
+                // The panel window is gone: the share session ended. Hide the
+                // chip instead of re-attaching it to the story page.
+                return WatchdogAction.HIDE;
+            }
+            if (ticks > PANEL_WAIT_TICKS) {
+                // No separate panel window ever appeared (in-window panel, or
+                // the share action was abandoned): bound the overlay lifetime.
+                return WatchdogAction.HIDE;
+            }
+            return WatchdogAction.KEEP;
+        }
+        if (!chipAlreadyOnTop) {
+            return WatchdogAction.MOVE;
+        }
+        return WatchdogAction.KEEP;
+    }
+
+    /** Outcome of one watchdog tick. */
+    enum WatchdogAction {
+        /** Nothing to do; keep ticking (or stop when the tick budget runs out). */
+        KEEP,
+        /** Remove the chip: the share session ended. */
+        HIDE,
+        /** Re-attach the chip onto the current top window. */
+        MOVE
     }
 
     private static void hide(Activity activity) {
@@ -311,6 +399,14 @@ public final class StoryShareMark {
     private static int statusBarHeight(Context context) {
         int id = context.getResources().getIdentifier("status_bar_height", "dimen", "android");
         return id > 0 ? context.getResources().getDimensionPixelSize(id) : dp(context, 24);
+    }
+
+    private static ViewGroup decorView(Activity activity) {
+        try {
+            return (ViewGroup) activity.getWindow().getDecorView();
+        } catch (Throwable ignore) {
+            return null;
+        }
     }
 
     private static int dp(Context context, float value) {
