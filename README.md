@@ -14,6 +14,7 @@
 ![host](https://img.shields.io/badge/host-9.23.0%20%2B%20HD%202.5.1-00aeec)
 ![platform](https://img.shields.io/badge/platform-Android%208.0%2B-3ddc84)
 ![framework](https://img.shields.io/badge/LSPosed%20%2F%20LSPatch-API%20102-3ddc84)
+![ai assisted](https://img.shields.io/badge/AI-assisted-development-f39c12)
 
 </div>
 
@@ -79,6 +80,14 @@
 | [构建与发布](docs/BUILD.md) | 本地构建、签名、CI 流程、模块仓库同步、目录结构 |
 | [小视频跳过原理](docs/STORY_SKIP.md) | 广告判定依据与剔除机制 |
 | [Xposed 模块仓库](https://modules.lsposed.org/module/io.github.fesht377.biliads/) | LSPosed 管理器内在线安装与更新 |
+
+## AI 辅助开发声明
+
+⚠️ 本仓库的代码、注释与文档在 **AI（LLM 结对编程）辅助**下编写，并经人工审查、单元测试与 CI 构建校验。
+
+- AI 生成内容可能存在错误或遗漏，采用前请按自身用途复核；
+- 模块会注入并修改第三方应用（哔哩哔哩）的行为，使用风险自负，见[免责声明](#免责声明)；
+- 发布产物一律由 GitHub Actions 构建与签名，本地构建包仅用于验证，不作正式版分发。
 
 ## 致谢
 
