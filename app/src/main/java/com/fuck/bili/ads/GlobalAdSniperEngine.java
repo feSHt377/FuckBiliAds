@@ -67,23 +67,31 @@ public class GlobalAdSniperEngine {
 
         try {
             Class<?> parser = Reflect.findClass("com.bilibili.pegasus.request.PegasusGsonParser", classLoader);
+            Class<?> responseType = Reflect.findClass("okhttp3.ResponseBody", classLoader);
             Method parse;
             if (Host.isHd()) {
-                parse = null;
-                for (Method method : parser.getDeclaredMethods()) {
-                    if (method.getParameterCount() == 1
-                            && method.getParameterTypes()[0].getName().equals("okhttp3.ResponseBody")) {
-                        parse = method;
-                        break;
-                    }
-                }
+                parse = pickParseMethod(parser.getDeclaredMethods(), responseType);
                 if (parse == null) {
                     throw new NoSuchMethodException("HD Pegasus parser(ResponseBody)");
                 }
             } else {
-                parse = NativeHooks.method(parser,
-                        helper.PEGASUS_SUS_GSON_PARSER_PARSER_METHOD_NAME,
-                        Reflect.findClass("okhttp3.ResponseBody", classLoader));
+                // 缓存方法名来自 DexKit props；宿主更新后首次启动 cache miss 时名字
+                // 可能过期或不存在。这里直接结构回退查找，保证对象层过滤在装 hook
+                // 阶段就可用，而不是等后台扫描完成（冷启动广告漏拦的窗口来源）。
+                parse = null;
+                try {
+                    parse = NativeHooks.method(parser,
+                            helper.PEGASUS_SUS_GSON_PARSER_PARSER_METHOD_NAME, responseType);
+                } catch (Throwable t) {
+                    FbaLog.w("[AD] Pegasus parse 方法名失效（"
+                            + helper.PEGASUS_SUS_GSON_PARSER_PARSER_METHOD_NAME + "），转结构回退");
+                }
+                if (parse == null) {
+                    parse = pickParseMethod(parser.getDeclaredMethods(), responseType);
+                }
+                if (parse == null) {
+                    throw new NoSuchMethodException("PegasusGsonParser parse(ResponseBody)");
+                }
             }
             NativeHooks.hook("GlobalAdSniperEngine.PegasusParse", parse, chain -> {
                 Object responseBody = chain.getArg(0);
@@ -134,11 +142,26 @@ public class GlobalAdSniperEngine {
                 cleanResponseData(result);
                 return result;
             });
+            FbaLog.i("[AD] 对象层过滤 hook 安装: PegasusGsonParser#" + parse.getName());
         } catch (Throwable e) {
-            Log.e(TAG, "Hook PegasusGsonParser.g 失败: " + e.getMessage());
+            FbaLog.e("[AD] 对象层过滤 hook 安装失败", e);
         }
 
         installSplashFilter(classLoader);
+    }
+
+    /**
+     * Picks the parser method taking a single ResponseBody parameter. Shared by the
+     * HD branch and the non-HD structural fallback; pure logic, unit-testable.
+     */
+    static Method pickParseMethod(Method[] candidates, Class<?> responseType) {
+        for (Method method : candidates) {
+            if (method.getParameterCount() == 1
+                    && method.getParameterTypes()[0] == responseType) {
+                return method;
+            }
+        }
+        return null;
     }
 
     private static volatile boolean splashHookInstalled;

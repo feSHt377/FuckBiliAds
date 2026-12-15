@@ -42,6 +42,7 @@ public class BiliGsonLobotomy {
                         FbaLog.i("拦截广告卡片标识，原始值: " + originalResult);
                         return "unknown";
                     }
+                    logSkippedIdentifier(originalResult);
                     return result;
                 });
             }
@@ -76,5 +77,24 @@ public class BiliGsonLobotomy {
         return value.contains("ad_av")
                 || "cm_v2".equalsIgnoreCase(value)
                 || "cm".equalsIgnoreCase(value);
+    }
+
+    private static final java.util.Set<String> sSkippedLogged = new java.util.HashSet<>();
+
+    /**
+     * Logs once per distinct value when an ad-like identifier is deliberately kept.
+     * Composite view types such as {@code cm_v2:3} stay untouched on purpose, but an
+     * ad format outside {@link #shouldReplaceIdentifier(String)} would otherwise slip
+     * through with no trace in the module log.
+     */
+    private static void logSkippedIdentifier(String value) {
+        String lower = value.toLowerCase();
+        if (lower.contains("ad") || lower.contains("cm")) {
+            synchronized (sSkippedLogged) {
+                if (sSkippedLogged.add(value)) {
+                    FbaLog.d("标识未替换（复合值或不在广告集合）: " + value);
+                }
+            }
+        }
     }
 }
