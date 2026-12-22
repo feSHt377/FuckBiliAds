@@ -34,6 +34,8 @@ public final class FbaRuntime {
     private static volatile Handler mainHandler;
     private static Context application;
     private static boolean announced;
+    private static volatile String frameworkName = "";
+    private static volatile String frameworkVersion = "";
 
     private FbaRuntime() {
     }
@@ -42,6 +44,16 @@ public final class FbaRuntime {
         if (context != null && application == null) {
             application = context.getApplicationContext();
         }
+    }
+
+    /** Records which Xposed framework loaded the module (LSPosed, LSPatch, ...). */
+    public static void setFramework(CharSequence name, CharSequence version) {
+        frameworkName = name == null ? "" : name.toString();
+        frameworkVersion = version == null ? "" : version.toString();
+    }
+
+    public static String frameworkName() {
+        return frameworkName;
     }
 
     /**

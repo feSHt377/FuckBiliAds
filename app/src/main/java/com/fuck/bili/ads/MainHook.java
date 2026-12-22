@@ -82,10 +82,13 @@ public class MainHook extends XposedModule {
         final String processName = Host.processName();
         final boolean mainProcess = processName.isEmpty() || processName.equals(packageName);
 
+        String frameworkName = String.valueOf(getFrameworkName());
+        String frameworkVersion = String.valueOf(getFrameworkVersion());
+        FbaRuntime.setFramework(frameworkName, frameworkVersion);
         FbaLog.i("module load start: pkg=" + packageName
                 + " process=" + processName + " main=" + mainProcess
                 + " api=" + getApiVersion()
-                + " framework=" + getFrameworkName() + " " + getFrameworkVersion());
+                + " framework=" + frameworkName + " " + frameworkVersion);
 
         if (!mainProcess) {
             // 只有主进程有界面：其它进程装 hook 没有收益，却要多扫一遍 268 MB dex。
@@ -121,6 +124,7 @@ public class MainHook extends XposedModule {
             }
         });
         install("底部导航", () -> BiliBottomNavSniper.hook(classLoader));
+        install("宿主更新", () -> BiliUpdateSniper.hook(classLoader));
         install("抓包", () -> PacketSniffer.hook(classLoader));
         if (!hd) {
             install("小视频", () -> StoryAdSniper.hook(classLoader));

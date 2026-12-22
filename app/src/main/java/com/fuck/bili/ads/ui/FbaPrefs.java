@@ -53,6 +53,8 @@ public final class FbaPrefs {
     private static final String KEY_UPDATE_LATEST = "update_latest";
     private static final String KEY_UPDATE_AVAILABLE = "update_available";
     private static final String KEY_UPDATE_ERROR = "update_error";
+    private static final String KEY_HOST_UPDATE_LSPATCH = "host_update_lspatch";
+    private static final String KEY_PATCH_MODE_NOTICE_VERSION = "patch_mode_notice_version";
 
     private static Context context;
 
@@ -290,6 +292,30 @@ public final class FbaPrefs {
 
     public static void setStoryAvatarJump(boolean value) {
         putBoolean(KEY_STORY_AVATAR_JUMP, value);
+    }
+
+    // ------------------------------------------------------------- host update
+
+    /**
+     * Save Bilibili's downloaded update APK for LSPatch instead of launching
+     * the system installer. Off by default: Root + LSPosed users keep the
+     * official update flow.
+     */
+    public static boolean hostUpdateLspatch() {
+        return getBoolean(KEY_HOST_UPDATE_LSPATCH, false);
+    }
+
+    public static void setHostUpdateLspatch(boolean value) {
+        putBoolean(KEY_HOST_UPDATE_LSPATCH, value);
+    }
+
+    /** Last module versionCode that showed the LSPatch-mode notice. */
+    public static long patchModeNoticeVersion() {
+        return getLong(KEY_PATCH_MODE_NOTICE_VERSION, 0L);
+    }
+
+    public static void setPatchModeNoticeVersion(long value) {
+        putLong(KEY_PATCH_MODE_NOTICE_VERSION, value);
     }
 
     // ------------------------------------------------------------- update check

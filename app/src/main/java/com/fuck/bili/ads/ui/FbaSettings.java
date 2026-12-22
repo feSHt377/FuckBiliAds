@@ -35,6 +35,7 @@ import android.widget.Toast;
 
 import com.fuck.bili.ads.BuildConfig;
 import com.fuck.bili.ads.BiliBottomNavSniper;
+import com.fuck.bili.ads.BiliUpdateSniper;
 import com.fuck.bili.ads.core.Host;
 import com.fuck.bili.ads.story.StoryAdFilter;
 import com.fuck.bili.ads.story.StoryAdSniper;
@@ -245,6 +246,16 @@ public final class FbaSettings {
                     v -> UpdateChecker.openReleasePage(context)));
             addCard(content, context, updateCard);
 
+            // ---- B站内置更新 ----
+            LinearLayout hostUpdateCard = card(context, theme);
+            cardHeader(context, hostUpdateCard, theme, "B站更新",
+                    "接管宿主内置更新；默认走官方安装");
+            hostUpdateCard.addView(switchRow(context, "更新包转交 LSPatch 修补",
+                    "关闭：走 B 站官方下载与安装（Root + LSPosed 用户建议关闭）。\n开启：保存到 Download/FuckBiliAds/ 并尝试用 LSPatch 打开安装包，需在 LSPatch 内确认修补与安装。",
+                    FbaPrefs.hostUpdateLspatch(), theme,
+                    checked -> FbaPrefs.setHostUpdateLspatch(checked)));
+            addCard(content, context, hostUpdateCard);
+
             // ---- 调试工具 ----
             LinearLayout debugCard = card(context, theme);
             cardHeader(context, debugCard, theme, "调试工具", "仅在排查问题时使用");
@@ -327,6 +338,7 @@ public final class FbaSettings {
             if (window != null) {
                 window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
             }
+            maybeShowPatchModeNotice(context);
             FbaLog.i("settings opened");
         } catch (Throwable t) {
             current = null;
@@ -829,6 +841,63 @@ public final class FbaSettings {
                 })
                 .setNegativeButton("取消", null)
                 .show();
+    }
+
+    /**
+     * Shows the LSPatch-mode notice once per module version. The version
+     * marker is written before the dialog is displayed, so dismissing it via
+     * back/outside still counts as seen.
+     */
+    private static void maybeShowPatchModeNotice(final Context context) {
+        if (!BiliUpdateSniper.shouldShowPatchNotice(
+                FbaPrefs.patchModeNoticeVersion(), BuildConfig.VERSION_CODE)) {
+            return;
+        }
+        if (!BiliUpdateSniper.isLspatchEnvironment(context)) {
+            return;
+        }
+        FbaPrefs.setPatchModeNoticeVersion(BuildConfig.VERSION_CODE);
+        boolean alreadyEnabled = FbaPrefs.hostUpdateLspatch();
+        AlertDialog.Builder builder = new AlertDialog.Builder(context)
+                .setTitle("检测到 LSPatch 修补包模式");
+        if (alreadyEnabled) {
+            builder.setMessage("当前哔哩哔哩是 LSPatch 修补包。已开启「更新包转交 LSPatch 修补」：\n\n"
+                            + "B站内置更新（包括增量更新）在本地合并出的完整安装包会保存到 "
+                            + "Download/FuckBiliAds/，随后尝试用 LSPatch 打开修补页面。")
+                    .setPositiveButton("知道了", null);
+        } else {
+            builder.setMessage("当前哔哩哔哩是 LSPatch 修补包，B站内置更新无法直接覆盖修补包。\n\n"
+                            + "可以开启「B站更新 → 更新包转交 LSPatch 修补」：B站下载的更新包"
+                            + "（增量更新会在本地合并为完整 APK）会保存到 Download/FuckBiliAds/，"
+                            + "并自动尝试用 LSPatch 打开修补页面；最后仍需在 LSPatch 内确认修补与安装。\n\n"
+                            + "是否现在开启？")
+                    .setNegativeButton("暂不开启", null)
+                    .setPositiveButton("开启", (dialog, which) -> {
+                        FbaPrefs.setHostUpdateLspatch(true);
+                        FbaLog.i("[PATCH-MODE] 用户确认开启 B站更新包转交 LSPatch");
+                        Toast.makeText(context, "已开启，可在「B站更新」中查看",
+                                Toast.LENGTH_SHORT).show();
+                        reopenSettings(context);
+                    });
+        }
+        builder.show();
+        FbaLog.i("[PATCH-MODE] LSPatch 环境提示已显示，versionCode="
+                + BuildConfig.VERSION_CODE);
+    }
+
+    private static void reopenSettings(final Context context) {
+        if (current != null) {
+            try {
+                if (current.isShowing()) {
+                    current.dismiss();
+                }
+            } catch (Throwable ignored) {
+                // already dismissed
+            }
+            current = null;
+        }
+        new android.os.Handler(android.os.Looper.getMainLooper())
+                .postDelayed(() -> show(context), 200L);
     }
 
     /**

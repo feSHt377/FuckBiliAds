@@ -41,6 +41,7 @@
 | 分项开关 | 开屏 / 信息流 / 播放页 / 直播间 / 关注页可分别关闭，默认全开 |
 | 设置入口 | 「我的 → 更多服务 → FuckBiliAds」，手机版与 HD 位置一致 |
 | 日志与诊断 | 文件 + logcat 双写，设置页可查看、导出、清空 |
+| B站更新 | 可选接管宿主内置更新：默认走官方安装；开启后把安装包保存到 `Download/FuckBiliAds/` 并交给 LSPatch 修补 |
 
 完整变更见 [Releases](https://github.com/feSHt377/FuckBiliAds/releases)；日常改动见 [提交记录](https://github.com/feSHt377/FuckBiliAds/commits/main)，页首徽章会显示上次提交时间。
 
