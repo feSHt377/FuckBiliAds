@@ -248,9 +248,9 @@ public final class FbaPrefs {
 
     // ------------------------------------------------------------ 界面 / 手势
 
-    /** 底边栏隐藏「会员购」入口。 */
+    /** 底边栏隐藏「会员购」入口；默认保留。 */
     public static boolean navHideMall() {
-        return getBoolean(KEY_NAV_HIDE_MALL, true);
+        return getBoolean(KEY_NAV_HIDE_MALL, false);
     }
 
     public static void setNavHideMall(boolean value) {
