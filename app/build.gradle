@@ -44,7 +44,7 @@ android {
 
     buildTypes {
         release {
-            minifyEnabled false
+            minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             if (hasReleaseSigning) {
                 signingConfig signingConfigs.release
@@ -58,8 +58,12 @@ android {
     }
 
     packaging {
+        dex {
+            useLegacyPackaging true
+        }
         jniLibs {
-            useLegacyPackaging false
+            useLegacyPackaging true
+            excludes += "**/libdexkit.so"
         }
     }
 }
