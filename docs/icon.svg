@@ -1,28 +1,141 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 108 108" role="img" aria-label="FuckBiliAds">
   <title>FuckBiliAds</title>
+  <!-- Source artwork for the launcher icon and README preview. The Android
+       adaptive layers place this 108-unit design in the central 72-unit viewport. -->
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#20112B"/>
-      <stop offset="0.55" stop-color="#12121A"/>
-      <stop offset="1" stop-color="#07080C"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="108" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2B1848"/>
+      <stop offset="0.48" stop-color="#171633"/>
+      <stop offset="1" stop-color="#080B17"/>
     </linearGradient>
-    <linearGradient id="slash" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#FF4757"/>
-      <stop offset="1" stop-color="#FF2D55"/>
+    <radialGradient id="pinkAura" cx="26" cy="14" r="66" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FB7299" stop-opacity="0.48"/>
+      <stop offset="0.45" stop-color="#FB7299" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#FB7299" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cyanAura" cx="94" cy="96" r="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#00AEEC" stop-opacity="0.40"/>
+      <stop offset="0.55" stop-color="#3F7DFF" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#00AEEC" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sheen" x1="18" y1="0" x2="86" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.08"/>
+      <stop offset="0.45" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.03"/>
     </linearGradient>
+
+    <linearGradient id="body" x1="28" y1="34" x2="82" y2="82" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.5" stop-color="#F8F4FF"/>
+      <stop offset="1" stop-color="#DDE0FF"/>
+    </linearGradient>
+    <linearGradient id="bodyEdge" x1="26" y1="38" x2="80" y2="82" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.95"/>
+      <stop offset="0.55" stop-color="#FFFFFF" stop-opacity="0.15"/>
+      <stop offset="1" stop-color="#B5C7FF" stop-opacity="0.55"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="32" y1="42" x2="76" y2="76" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#272050"/>
+      <stop offset="0.5" stop-color="#15132F"/>
+      <stop offset="1" stop-color="#0A1026"/>
+    </linearGradient>
+    <linearGradient id="screenRim" x1="32" y1="42" x2="76" y2="76" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.38"/>
+      <stop offset="0.4" stop-color="#FFFFFF" stop-opacity="0.05"/>
+      <stop offset="1" stop-color="#00AEEC" stop-opacity="0.40"/>
+    </linearGradient>
+    <linearGradient id="screenSheen" x1="34" y1="42" x2="58" y2="76" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.20"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="antLeft" x1="35" y1="18" x2="45" y2="37" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#C0F4FF"/>
+      <stop offset="0.5" stop-color="#56CCFF"/>
+      <stop offset="1" stop-color="#00AEEC"/>
+    </linearGradient>
+    <linearGradient id="antCyan" x1="63" y1="37" x2="73" y2="18" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#00AEEC"/>
+      <stop offset="0.55" stop-color="#56CCFF"/>
+      <stop offset="1" stop-color="#C0F4FF"/>
+    </linearGradient>
+
+    <linearGradient id="chev" x1="44" y1="47" x2="68" y2="69" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.55" stop-color="#E8F4FF"/>
+      <stop offset="1" stop-color="#B9E4FF"/>
+    </linearGradient>
+
+    <linearGradient id="slash" x1="24" y1="24" x2="84" y2="86" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFB3C9"/>
+      <stop offset="0.35" stop-color="#FF7EA2"/>
+      <stop offset="0.72" stop-color="#FB7299"/>
+      <stop offset="1" stop-color="#FF4F80"/>
+    </linearGradient>
+    <linearGradient id="slashRim" x1="24" y1="24" x2="84" y2="86" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.55"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+
+    <filter id="blur" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="2.6"/>
+    </filter>
+    <filter id="softBlur" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="1.2"/>
+    </filter>
+    <filter id="slashShadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="1.2" stdDeviation="1.2" flood-color="#170B28" flood-opacity="0.55"/>
+    </filter>
   </defs>
 
-  <!-- tile background -->
   <rect width="108" height="108" rx="24" fill="url(#bg)"/>
-  <!-- subtle accent block, kept inside the adaptive-icon safe zone -->
-  <circle cx="54" cy="56" r="30" fill="#FF2D55" opacity="0.10"/>
+  <rect width="108" height="108" rx="24" fill="url(#pinkAura)"/>
+  <rect width="108" height="108" rx="24" fill="url(#cyanAura)"/>
+  <rect width="108" height="108" rx="24" fill="url(#sheen)"/>
 
-  <!-- skip-forward chevrons -->
-  <g fill="none" stroke="#FFFFFF" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M36 30 L54 54 L36 78"/>
-    <path d="M54 30 L72 54 L54 78"/>
+  <circle cx="54" cy="56" r="39" fill="none" stroke="#FFFFFF" stroke-opacity="0.05" stroke-width="0.8"/>
+  <circle cx="54" cy="56" r="44" fill="none" stroke="#FB7299" stroke-opacity="0.08" stroke-width="0.6"/>
+
+  <!-- TV shadow -->
+  <rect x="25" y="38" width="58" height="45" rx="12" fill="#05040E" opacity="0.55" filter="url(#blur)"/>
+
+  <!-- antennae: slightly more upright, clear of the slash -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M44 36.5 L36.5 21.5" stroke="url(#antLeft)" stroke-width="4.4"/>
+    <path d="M64 36.5 L71.5 21.5" stroke="url(#antCyan)" stroke-width="4.4"/>
+    <circle cx="36.5" cy="21.5" r="3.1" fill="#74D9FF" opacity="0.32" filter="url(#softBlur)"/>
+    <circle cx="71.5" cy="21.5" r="3.1" fill="#74D9FF" opacity="0.32" filter="url(#softBlur)"/>
   </g>
 
-  <!-- "no ads" slash -->
-  <path d="M27 25 L81 83" fill="none" stroke="url(#slash)" stroke-width="7.5" stroke-linecap="round"/>
+  <!-- TV body -->
+  <rect x="25" y="35" width="58" height="44" rx="11.5" fill="url(#body)"/>
+  <rect x="25.6" y="35.6" width="56.8" height="42.8" rx="10.9" fill="none" stroke="url(#bodyEdge)" stroke-width="0.9"/>
+  <path d="M36 38.2 H72" fill="none" stroke="#FFFFFF" stroke-opacity="0.9" stroke-width="1.1" stroke-linecap="round"/>
+
+  <!-- screen -->
+  <rect x="31" y="41" width="46" height="31" rx="6.8" fill="url(#screen)"/>
+  <rect x="31.5" y="41.5" width="45" height="30" rx="6.3" fill="none" stroke="url(#screenRim)" stroke-width="0.9"/>
+  <path d="M32.5 47.5 L50 41.8 H59 L35.5 56.5 Z" fill="url(#screenSheen)"/>
+  <path d="M62 66.5 L73 60 V66.5 Z" fill="#00AEEC" opacity="0.07"/>
+
+  <!-- skip chevrons -->
+  <g fill="none" stroke="url(#chev)" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M45 48.2 L54.3 56.5 L45 64.8"/>
+    <path d="M55.2 48.2 L64.5 56.5 L55.2 64.8"/>
+  </g>
+
+  <!-- no-ad ribbon -->
+  <path d="M24 23 L84 86" fill="none" stroke="#FF5C8E" stroke-width="10" stroke-linecap="round" opacity="0.20" filter="url(#blur)"/>
+  <path d="M24 23 L84 86" fill="none" stroke="url(#slash)" stroke-width="5.8" stroke-linecap="round" filter="url(#slashShadow)"/>
+  <path d="M24.8 23.5 L82.4 84.6" fill="none" stroke="url(#slashRim)" stroke-width="1.15" stroke-linecap="round" opacity="0.7"/>
+
+  <!-- tile rim -->
+  <rect x="0.6" y="0.6" width="106.8" height="106.8" rx="23.4" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1.0"/>
+  <path d="M4 36 C4 14 14 4 36 4" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.2" stroke-linecap="round"/>
+
+  <!-- sparkles -->
+  <g fill="#FFD8E8">
+    <path d="M87 20.5 L88.2 23.3 L91 24.5 L88.2 25.7 L87 28.5 L85.8 25.7 L83 24.5 L85.8 23.3 Z" opacity="0.9"/>
+    <path d="M18.5 79 L19.4 81.1 L21.5 82 L19.4 82.9 L18.5 85 L17.6 82.9 L15.5 82 L17.6 81.1 Z" fill="#B9EEFF" opacity="0.85"/>
+  </g>
 </svg>
