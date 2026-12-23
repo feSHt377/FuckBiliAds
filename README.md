@@ -14,7 +14,7 @@
 ![host](https://img.shields.io/badge/host-9.23.0%20%2B%20HD%202.5.1-00aeec)
 ![platform](https://img.shields.io/badge/platform-Android%208.0%2B-3ddc84)
 ![framework](https://img.shields.io/badge/LSPosed%20%2F%20LSPatch-API%20102-3ddc84)
-![ai assisted](https://img.shields.io/badge/AI-assisted-development-f39c12)
+![ai assisted](https://img.shields.io/badge/AI--assisted-development-f39c12)
 
 </div>
 
