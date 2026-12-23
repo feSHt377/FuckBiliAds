@@ -45,6 +45,28 @@
 
 完整变更见 [Releases](https://github.com/feSHt377/FuckBiliAds/releases)；日常改动见 [提交记录](https://github.com/feSHt377/FuckBiliAds/commits/main)，页首徽章会显示上次提交时间。
 
+## 界面
+
+设置入口：**我的 → 更多服务 → FuckBiliAds**。以下截图来自模块 1.4.5 / 哔哩哔哩 9.24.0。
+
+| 广告拦截 | 小视频广告与更多选项 | 界面与手势 |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/settings-adblock.png" width="240" alt="广告拦截"> | <img src="docs/screenshots/settings-story.png" width="240" alt="小视频广告与更多选项"> | <img src="docs/screenshots/settings-interface.png" width="240" alt="界面与手势"> |
+| 开屏 / 主页 / 播放页 / 直播间 / 关注页广告可分别开关 | 自动跳过、列表剔除、剔除提示、自定义剔除类型与分享面板入口 | 底栏入口显示、简介复制、竖屏头像进入 UP 主页 |
+
+| 启动页 | B站更新 | 日志管理与运行诊断 |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/settings-splash.png" width="240" alt="启动页"> | <img src="docs/screenshots/settings-host-update.png" width="240" alt="B站更新"> | <img src="docs/screenshots/settings-logs.png" width="240" alt="日志管理与运行诊断"> |
+| 启动页配色、隐藏品牌立绘、启动加载提示 | 默认走官方安装；开启后把 B 站更新包保存到 `Download/FuckBiliAds/` 并交给 LSPatch 修补 | 查看 / 导出 / 清空日志，Hook 安装状态、小视频扫描与剔除统计 |
+
+<p align="center">
+  <img src="docs/screenshots/settings-about.png" width="240" alt="关于模块">
+  <br>
+  <b>关于模块</b>：模块版本、宿主版本、小视频 Hook 状态与日志路径。
+</p>
+
+此外还有「模块更新」（GitHub Releases 自动检查、测试版渠道、手动检查）与「调试工具」（标记当前条目、复制页面诊断、测试 Toast 等）分组。
+
 ## 安装
 
 1. 安装模块 APK：从 [Releases](https://github.com/feSHt377/FuckBiliAds/releases) 下载 `FuckBiliAds-*.apk`，
