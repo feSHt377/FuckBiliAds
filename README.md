@@ -11,7 +11,7 @@
 [![downloads](https://img.shields.io/github/downloads/feSHt377/FuckBiliAds/total?color=00aeec)](https://github.com/feSHt377/FuckBiliAds/releases)
 [![last commit](https://img.shields.io/github/last-commit/feSHt377/FuckBiliAds?label=%E4%B8%8A%E6%AC%A1%E6%8F%90%E4%BA%A4&color=ff2d55)](https://github.com/feSHt377/FuckBiliAds/commits/main)
 [![xposed repo](https://img.shields.io/badge/Xposed%20Repo-listed-00aeec)](https://modules.lsposed.org/module/io.github.fesht377.biliads/)
-![host](https://img.shields.io/badge/host-9.23.0%20%2B%20HD%202.5.1-00aeec)
+![host](https://img.shields.io/badge/host-9.24.0%20%2B%20HD%202.5.1-00aeec)
 ![platform](https://img.shields.io/badge/platform-Android%208.0%2B-3ddc84)
 ![framework](https://img.shields.io/badge/LSPosed%20%2F%20LSPatch-API%20102-3ddc84)
 ![ai assisted](https://img.shields.io/badge/AI--assisted-development-f39c12)
@@ -61,6 +61,7 @@
 
 | 宿主 | 版本 | 状态 |
 |---|---|---|
+| 哔哩哔哩 | **9.24.0（9240300）** | ✅ 1.4.5 实测：日常使用正常，无崩溃 |
 | 哔哩哔哩 | **9.23.0（9230300）** | ✅ 1.4.2 实测：注入、开屏拦截、竖屏小视频与分享标记清理正常，无崩溃 |
 | 哔哩哔哩 | **9.19.0** | ✅ 实测：主页 / 直播间 / 竖屏小视频正常；分享标记清理经 1.4.2 验证 |
 | 哔哩哔哩 | 9.18.0（9180300） | ✅ 日常使用实测正常 |
