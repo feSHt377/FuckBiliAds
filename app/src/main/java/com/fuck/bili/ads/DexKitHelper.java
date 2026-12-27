@@ -70,6 +70,12 @@ public class DexKitHelper {
     public String NETWORK_SHOW_TOAST_SERVICE_METHOD_NAME = "f";
 
     public String REQUEST_INTERCEPTOR = "com.bilibili.app.comm.list.common.api.d";
+
+    // KHome top-right menu: candidate classes whose methods mention the game-center menu route.
+    public String HOME_GAME_CENTER_MENU_CLASSES = "";
+    // Legacy home top-right menu provider, located by its game-center AB-test strings.
+    public String HOME_MENU_PROVIDER_CLASS = "";
+    public String HOME_MENU_PROVIDER_METHOD = "";
     private static final String TAG = "dexkitHelper";
 
     // 开启测试模式，强制扫描并打印结果
@@ -122,6 +128,9 @@ public class DexKitHelper {
                     NETWORK_SHOW_TOAST_SERVICE_CLASS_NAME = cacheProps.getProperty("NETWORK_SHOW_TOAST_SERVICE_CLASS_NAME", NETWORK_SHOW_TOAST_SERVICE_CLASS_NAME);
                     NETWORK_SHOW_TOAST_SERVICE_METHOD_NAME = cacheProps.getProperty("NETWORK_SHOW_TOAST_SERVICE_METHOD_NAME", NETWORK_SHOW_TOAST_SERVICE_METHOD_NAME);
                     REQUEST_INTERCEPTOR = cacheProps.getProperty("REQUEST_INTERCEPTOR", REQUEST_INTERCEPTOR);
+                    HOME_GAME_CENTER_MENU_CLASSES = cacheProps.getProperty("HOME_GAME_CENTER_MENU_CLASSES", HOME_GAME_CENTER_MENU_CLASSES);
+                    HOME_MENU_PROVIDER_CLASS = cacheProps.getProperty("HOME_MENU_PROVIDER_CLASS", HOME_MENU_PROVIDER_CLASS);
+                    HOME_MENU_PROVIDER_METHOD = cacheProps.getProperty("HOME_MENU_PROVIDER_METHOD", HOME_MENU_PROVIDER_METHOD);
 
                     needScan = false;
                 }
@@ -136,6 +145,41 @@ public class DexKitHelper {
                     Log.d(TAG, "DexKit initialization failed!");
                     return;
                 }
+
+                // Home top-right game-center lookups run first: the older
+                // best-effort scans below must not stop this feature from
+                // finding its targets on hosts where one unrelated class was
+                // renamed or removed.
+                try {
+                    List<MethodData> gameCenterRouteMethods = bridge.findMethod(FindMethod.create()
+                            .matcher(MethodMatcher.create()
+                                    .usingStrings("action://game_center/home/menu"))
+                    );
+                    java.util.LinkedHashSet<String> routeClasses = new java.util.LinkedHashSet<>();
+                    for (MethodData method : gameCenterRouteMethods) {
+                        routeClasses.add(method.getClassName());
+                    }
+                    HOME_GAME_CENTER_MENU_CLASSES = String.join(",", routeClasses);
+                    Log.d(TAG, "home top-right route classes: " + HOME_GAME_CENTER_MENU_CLASSES);
+                } catch (Throwable t) {
+                    Log.d(TAG, "home top-right route lookup failed: " + t.getMessage());
+                }
+
+                try {
+                    List<MethodData> legacyMenuProviders = bridge.findMethod(FindMethod.create()
+                            .matcher(MethodMatcher.create()
+                                    .usingStrings("hide_gamecenter_in_toolbar_channels"))
+                    );
+                    if (!legacyMenuProviders.isEmpty()) {
+                        HOME_MENU_PROVIDER_CLASS = legacyMenuProviders.get(0).getClassName();
+                        HOME_MENU_PROVIDER_METHOD = legacyMenuProviders.get(0).getMethodName();
+                    }
+                    Log.d(TAG, "legacy home menu provider: "
+                            + HOME_MENU_PROVIDER_CLASS + "#" + HOME_MENU_PROVIDER_METHOD);
+                } catch (Throwable t) {
+                    Log.d(TAG, "legacy home menu provider lookup failed: " + t.getMessage());
+                }
+
                 MethodMatcher matcher1 = MethodMatcher.create()
                         .name("onBindViewHolder")
                         .paramTypes("androidx.recyclerview.widget.RecyclerView$ViewHolder", "int");
@@ -346,129 +390,200 @@ public class DexKitHelper {
                     Log.d(TAG, "❌ 未匹配到 BaseSplash 类，退回使用硬编码默认值");
                 }
 
-                List<ClassData> searchResultAdapterClassDataList = bridge.findClass(FindClass.create()
-                        .searchPackages("com.bilibili.search2.result.all")
-                        .matcher(
-                                ClassMatcher.create()
-                                        .superClass("androidx.recyclerview.widget.RecyclerView$Adapter")
-                                        .addMethod(
-                                                MethodMatcher.create().name("getItemCount")
-                                        )
-                                        .addMethod(MethodMatcher.create().name("getItemViewType"))
-                                        .addMethod(MethodMatcher.create().name("onCreateViewHolder"))
-                                        .addMethod(MethodMatcher.create().name("onBindViewHolder"))
-                        )
-                );
-                SEARCH_RESULT_ADAPTER_CLASS_NAME = searchResultAdapterClassDataList.get(0).getName();
+                try {
+                    List<ClassData> searchResultAdapterClassDataList = bridge.findClass(FindClass.create()
+                            .searchPackages("com.bilibili.search2.result.all")
+                            .matcher(
+                                    ClassMatcher.create()
+                                            .superClass("androidx.recyclerview.widget.RecyclerView$Adapter")
+                                            .addMethod(
+                                                    MethodMatcher.create().name("getItemCount")
+                                            )
+                                            .addMethod(MethodMatcher.create().name("getItemViewType"))
+                                            .addMethod(MethodMatcher.create().name("onCreateViewHolder"))
+                                            .addMethod(MethodMatcher.create().name("onBindViewHolder"))
+                            )
+                    );
+                    if (searchResultAdapterClassDataList.isEmpty()) {
+                        Log.d(TAG, "search result adapter not found, keep " + SEARCH_RESULT_ADAPTER_CLASS_NAME);
+                    } else {
+                        SEARCH_RESULT_ADAPTER_CLASS_NAME = searchResultAdapterClassDataList.get(0).getName();
+                    }
+                } catch (Throwable t) {
+                    Log.d(TAG, "search result adapter lookup failed: " + t.getMessage());
+                }
 
-                List<ClassData> homeCardAdapterClassDataList = bridge.findClass(FindClass.create()
-                        .matcher(
-                                ClassMatcher.create()
-                                        .usingStrings(
-                                                "BannerV8Data(idx=",
-                                                ", cardType=",
-                                                ", extraRptFields="
-                                        )
-                        )
-                );
-                HOME_CARD_ADAPTER_CLASS_NAME = homeCardAdapterClassDataList.get(0).getName();
-                List<MethodData> cardInfoSettingMethodDataList = bridge.findMethod(FindMethod.create()
-                        .searchInClass(homeCardAdapterClassDataList)
-                        .matcher(
-                                MethodMatcher.create()
-                                        .paramCount(1)
-                                        .paramTypes("java.util.List")
-                        )
-                );
-                CARD_INFO_SETTING_METHOD_NAME = cardInfoSettingMethodDataList.get(0).getMethodName();
-
-
-                List<MethodData> pegasusGsonParserParserMethodDataList = bridge.findMethod(FindMethod.create()
-                        .searchInClass(bridge.findClass(FindClass.create()
-                                .matcher(ClassMatcher.create().className("com.bilibili.pegasus.request.PegasusGsonParser"))
-                        ))
-                        .matcher(MethodMatcher.create()
-                                .paramCount(1)
-                                .paramTypes("okhttp3.ResponseBody")
-                        )
-                );
-                PEGASUS_SUS_GSON_PARSER_PARSER_METHOD_NAME = pegasusGsonParserParserMethodDataList.get(0).getMethodName();
-
-                List<MethodData> vipOpenMembershipPredictScoreMethodDataList = bridge.findMethod(FindMethod.create()
-                        .searchInClass(bridge.findClass(FindClass.create()
-                                .matcher(ClassMatcher.create().className("com.bilibili.tensorflow.model.mem.VipOpenMembershipPredictTFClient"))
-                        ))
-                        .matcher(MethodMatcher.create()
-                                .paramCount(2)
-                                .paramTypes("java.util.List", "java.nio.ByteBuffer")
-                        )
-                );
-                VIP_OPEN_MEMBERSHIP_PREDICT_SCORE_METHOD_NAME = vipOpenMembershipPredictScoreMethodDataList.get(0).getMethodName();
-                List<ClassData> vipPredictRequestClassDataList = bridge.findClass(FindClass.create()
-                        .searchPackages("retrofit2")
-                        .matcher(ClassMatcher.create()
-                                .usingStrings("Response from ", " was null but response body type was declared as non-null")
-                        )
-                );
-                VIDEO_MENTIONED_COMPONENT_CLASS_NAME = vipPredictRequestClassDataList.get(0).getName();
-
-                List<ClassData> nativeWebViewSubClassDataList = bridge.findClass(FindClass.create()
-                        .searchPackages("com.bilibili.app.comm")
-                        .matcher(ClassMatcher.create()
-                                // 1. 父类必须是 WebViewClient
-                                .superClass("android.webkit.WebViewClient")
-                                // 2. 字段总数严格等于 2 (去掉对未知类名的字段类型匹配)
-                                .fieldCount(2)
-                                // 3. 实现了 shouldInterceptRequest(WebView, WebResourceRequest)
-                                .addMethod(MethodMatcher.create()
-                                        .name("shouldInterceptRequest")
-                                        .paramTypes(
-                                                "android.webkit.WebView",
-                                                "android.webkit.WebResourceRequest"
-                                        )
-                                )
-                                // 4. 重写了 Ssl 错误处理（加这一层双保险，彻底排除其它无关实现）
-                                .addMethod(MethodMatcher.create()
-                                        .name("onReceivedSslError")
-                                        .paramTypes(
-                                                "android.webkit.WebView",
-                                                "android.webkit.SslErrorHandler",
-                                                "android.net.http.SslError"
-                                        )
-                                )
-                        )
-                );
-                NATIVE_WEBVIEW_SUB_CLASS_NAME = nativeWebViewSubClassDataList.get(0).getName();
-                List<ClassData> networkShowToastServiceClassDataList = bridge.findClass(FindClass.create()
-                        .searchPackages("com.bilibili.ship.theseus.united.player.mediaplay.network")
-                        .matcher(ClassMatcher.create()
-                                .usingStrings("show cellular toast, app once: ", ", already show: ")
-                        )
-                );
-                NETWORK_SHOW_TOAST_SERVICE_CLASS_NAME = networkShowToastServiceClassDataList.get(0).getName();
-
-                List<MethodData> networkShowToastServiceMethodDataList = bridge.findMethod(FindMethod.create()
-                        .searchInClass(networkShowToastServiceClassDataList)
-                        .matcher(MethodMatcher.create()
-                                .usingStrings("NetworkShowToastService", "not china sim user, skip free data guide toast")
-                        )
-                );
-                NETWORK_SHOW_TOAST_SERVICE_METHOD_NAME = networkShowToastServiceMethodDataList.get(0).getMethodName();
-
-                List<ClassData> requestInterceptorClassDataList =
-                        bridge.findClass(FindClass.create()
-                                .searchPackages("com.bilibili.app.comm.list.common.api")
-                                .matcher(ClassMatcher.create()
-                                        .superClass(
-                                                "com.bilibili.okretro.interceptor.DefaultRequestInterceptor"
-                                        )
-                                        .fieldCount(1)
+                try {
+                    List<ClassData> homeCardAdapterClassDataList = bridge.findClass(FindClass.create()
+                            .matcher(
+                                    ClassMatcher.create()
+                                            .usingStrings(
+                                                    "BannerV8Data(idx=",
+                                                    ", cardType=",
+                                                    ", extraRptFields="
+                                            )
+                            )
+                    );
+                    if (homeCardAdapterClassDataList.isEmpty()) {
+                        Log.d(TAG, "home card adapter not found, keep " + HOME_CARD_ADAPTER_CLASS_NAME);
+                    } else {
+                        HOME_CARD_ADAPTER_CLASS_NAME = homeCardAdapterClassDataList.get(0).getName();
+                        List<MethodData> cardInfoSettingMethodDataList = bridge.findMethod(FindMethod.create()
+                                .searchInClass(homeCardAdapterClassDataList)
+                                .matcher(
+                                        MethodMatcher.create()
+                                                .paramCount(1)
+                                                .paramTypes("java.util.List")
                                 )
                         );
+                        if (cardInfoSettingMethodDataList.isEmpty()) {
+                            Log.d(TAG, "card info setter not found, keep " + CARD_INFO_SETTING_METHOD_NAME);
+                        } else {
+                            CARD_INFO_SETTING_METHOD_NAME = cardInfoSettingMethodDataList.get(0).getMethodName();
+                        }
+                    }
+                } catch (Throwable t) {
+                    Log.d(TAG, "home card adapter lookup failed: " + t.getMessage());
+                }
 
-                if (requestInterceptorClassDataList.isEmpty())
-                    Log.e(TAG, "requestInterceptorClassDataList is empty");
-                else REQUEST_INTERCEPTOR = requestInterceptorClassDataList.get(0).getName();
+                try {
+                    List<MethodData> pegasusGsonParserParserMethodDataList = bridge.findMethod(FindMethod.create()
+                            .searchInClass(bridge.findClass(FindClass.create()
+                                    .matcher(ClassMatcher.create().className("com.bilibili.pegasus.request.PegasusGsonParser"))
+                            ))
+                            .matcher(MethodMatcher.create()
+                                    .paramCount(1)
+                                    .paramTypes("okhttp3.ResponseBody")
+                            )
+                    );
+                    if (pegasusGsonParserParserMethodDataList.isEmpty()) {
+                        Log.d(TAG, "Pegasus parser method not found, keep " + PEGASUS_SUS_GSON_PARSER_PARSER_METHOD_NAME);
+                    } else {
+                        PEGASUS_SUS_GSON_PARSER_PARSER_METHOD_NAME =
+                                pegasusGsonParserParserMethodDataList.get(0).getMethodName();
+                    }
+                } catch (Throwable t) {
+                    Log.d(TAG, "Pegasus parser lookup failed: " + t.getMessage());
+                }
+
+                try {
+                    List<MethodData> vipOpenMembershipPredictScoreMethodDataList = bridge.findMethod(FindMethod.create()
+                            .searchInClass(bridge.findClass(FindClass.create()
+                                    .matcher(ClassMatcher.create().className("com.bilibili.tensorflow.model.mem.VipOpenMembershipPredictTFClient"))
+                            ))
+                            .matcher(MethodMatcher.create()
+                                    .paramCount(2)
+                                    .paramTypes("java.util.List", "java.nio.ByteBuffer")
+                            )
+                    );
+                    if (vipOpenMembershipPredictScoreMethodDataList.isEmpty()) {
+                        Log.d(TAG, "VIP predict method not found, keep " + VIP_OPEN_MEMBERSHIP_PREDICT_SCORE_METHOD_NAME);
+                    } else {
+                        VIP_OPEN_MEMBERSHIP_PREDICT_SCORE_METHOD_NAME =
+                                vipOpenMembershipPredictScoreMethodDataList.get(0).getMethodName();
+                    }
+                } catch (Throwable t) {
+                    Log.d(TAG, "VIP predict method lookup failed: " + t.getMessage());
+                }
+
+                try {
+                    List<ClassData> vipPredictRequestClassDataList = bridge.findClass(FindClass.create()
+                            .searchPackages("retrofit2")
+                            .matcher(ClassMatcher.create()
+                                    .usingStrings("Response from ", " was null but response body type was declared as non-null")
+                            )
+                    );
+                    if (vipPredictRequestClassDataList.isEmpty()) {
+                        Log.d(TAG, "VIP predict request class not found, keep " + VIDEO_MENTIONED_COMPONENT_CLASS_NAME);
+                    } else {
+                        VIDEO_MENTIONED_COMPONENT_CLASS_NAME = vipPredictRequestClassDataList.get(0).getName();
+                    }
+                } catch (Throwable t) {
+                    Log.d(TAG, "VIP predict request class lookup failed: " + t.getMessage());
+                }
+
+                try {
+                    List<ClassData> nativeWebViewSubClassDataList = bridge.findClass(FindClass.create()
+                            .searchPackages("com.bilibili.app.comm")
+                            .matcher(ClassMatcher.create()
+                                    // 1. 父类必须是 WebViewClient
+                                    .superClass("android.webkit.WebViewClient")
+                                    // 2. 字段总数严格等于 2 (去掉对未知类名的字段类型匹配)
+                                    .fieldCount(2)
+                                    // 3. 实现了 shouldInterceptRequest(WebView, WebResourceRequest)
+                                    .addMethod(MethodMatcher.create()
+                                            .name("shouldInterceptRequest")
+                                            .paramTypes(
+                                                    "android.webkit.WebView",
+                                                    "android.webkit.WebResourceRequest"
+                                            )
+                                    )
+                                    // 4. 重写了 Ssl 错误处理（加这一层双保险，彻底排除其它无关实现）
+                                    .addMethod(MethodMatcher.create()
+                                            .name("onReceivedSslError")
+                                            .paramTypes(
+                                                    "android.webkit.WebView",
+                                                    "android.webkit.SslErrorHandler",
+                                                    "android.net.http.SslError"
+                                            )
+                                    )
+                            )
+                    );
+                    if (nativeWebViewSubClassDataList.isEmpty()) {
+                        Log.d(TAG, "native WebView subclass not found, keep " + NATIVE_WEBVIEW_SUB_CLASS_NAME);
+                    } else {
+                        NATIVE_WEBVIEW_SUB_CLASS_NAME = nativeWebViewSubClassDataList.get(0).getName();
+                    }
+                } catch (Throwable t) {
+                    Log.d(TAG, "native WebView subclass lookup failed: " + t.getMessage());
+                }
+
+                try {
+                    List<ClassData> networkShowToastServiceClassDataList = bridge.findClass(FindClass.create()
+                            .searchPackages("com.bilibili.ship.theseus.united.player.mediaplay.network")
+                            .matcher(ClassMatcher.create()
+                                    .usingStrings("show cellular toast, app once: ", ", already show: ")
+                            )
+                    );
+                    if (networkShowToastServiceClassDataList.isEmpty()) {
+                        Log.d(TAG, "network toast service not found, keep " + NETWORK_SHOW_TOAST_SERVICE_CLASS_NAME);
+                    } else {
+                        NETWORK_SHOW_TOAST_SERVICE_CLASS_NAME = networkShowToastServiceClassDataList.get(0).getName();
+                        List<MethodData> networkShowToastServiceMethodDataList = bridge.findMethod(FindMethod.create()
+                                .searchInClass(networkShowToastServiceClassDataList)
+                                .matcher(MethodMatcher.create()
+                                        .usingStrings("NetworkShowToastService", "not china sim user, skip free data guide toast")
+                                )
+                        );
+                        if (networkShowToastServiceMethodDataList.isEmpty()) {
+                            Log.d(TAG, "network toast method not found, keep " + NETWORK_SHOW_TOAST_SERVICE_METHOD_NAME);
+                        } else {
+                            NETWORK_SHOW_TOAST_SERVICE_METHOD_NAME =
+                                    networkShowToastServiceMethodDataList.get(0).getMethodName();
+                        }
+                    }
+                } catch (Throwable t) {
+                    Log.d(TAG, "network toast service lookup failed: " + t.getMessage());
+                }
+
+                try {
+                    List<ClassData> requestInterceptorClassDataList =
+                            bridge.findClass(FindClass.create()
+                                    .searchPackages("com.bilibili.app.comm.list.common.api")
+                                    .matcher(ClassMatcher.create()
+                                            .superClass(
+                                                    "com.bilibili.okretro.interceptor.DefaultRequestInterceptor"
+                                            )
+                                            .fieldCount(1)
+                                    )
+                            );
+
+                    if (requestInterceptorClassDataList.isEmpty())
+                        Log.e(TAG, "requestInterceptorClassDataList is empty");
+                    else REQUEST_INTERCEPTOR = requestInterceptorClassDataList.get(0).getName();
+                } catch (Throwable t) {
+                    Log.d(TAG, "request interceptor lookup failed: " + t.getMessage());
+                }
 
                 cacheProps.setProperty("cache_key", cacheKey);
                 cacheProps.setProperty("albumRecycleViewHolderClassName", albumRecycleViewHolderClassName);
@@ -500,6 +615,9 @@ public class DexKitHelper {
                 cacheProps.setProperty("NETWORK_SHOW_TOAST_SERVICE_CLASS_NAME", NETWORK_SHOW_TOAST_SERVICE_CLASS_NAME);
                 cacheProps.setProperty("NETWORK_SHOW_TOAST_SERVICE_METHOD_NAME", NETWORK_SHOW_TOAST_SERVICE_METHOD_NAME);
                 cacheProps.setProperty("REQUEST_INTERCEPTOR", REQUEST_INTERCEPTOR);
+                cacheProps.setProperty("HOME_GAME_CENTER_MENU_CLASSES", HOME_GAME_CENTER_MENU_CLASSES);
+                cacheProps.setProperty("HOME_MENU_PROVIDER_CLASS", HOME_MENU_PROVIDER_CLASS);
+                cacheProps.setProperty("HOME_MENU_PROVIDER_METHOD", HOME_MENU_PROVIDER_METHOD);
 
 
                 cacheFile.getParentFile().mkdirs();

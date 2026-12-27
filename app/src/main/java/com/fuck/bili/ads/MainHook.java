@@ -102,6 +102,12 @@ public class MainHook extends XposedModule {
             FbaLog.e("加载 DexKit 动态库失败", t);
         }
 
+        if (!hd) {
+            // 首页顶栏在进程启动后很快构建，等 DexKit 扫描完成再挂就晚了：
+            // 先按可读类名 + 方法签名同步挂载，扫描完成后再走 DexKit 兜底。
+            install("首页右上角游戏中心(提前)", () -> HomeGameCenterSniper.hookEarly(classLoader));
+        }
+
         // ---- 不依赖 DexKit 的 hook：立刻装，启动页/弹幕/小视频等功能不等扫描 ----
         // 开屏请求拦截必须尽早装（OkHttp 客户端可能早于设置读取就建好），
         // 开关在拦截器里运行时判断；播放页 / 关注页的 Hook 可以等 Application 就绪后再装。
@@ -217,6 +223,10 @@ public class MainHook extends XposedModule {
             install("直播间广告", () -> LiveRoomAdSniper.hook(classLoader, helper));
         }
         install("免流提示", () -> FreeDataToastSniper.hook(classLoader, helper));
+        if (!Host.isHdPackage(packageName)) {
+            // Preference is checked at runtime; the host refreshes the top-right list on its own.
+            install("首页右上角游戏中心", () -> HomeGameCenterSniper.hook(classLoader, helper));
+        }
         if (shouldRunDescCopyFix) {
             install("简介复制", () -> descCopyFix(classLoader, helper));
         } else {

@@ -196,6 +196,13 @@ public final class FbaSettings {
                         FbaPrefs.setNavHidePublish(checked);
                         promptRestart(context);
                     }));
+            gestureCard.addView(switchRow(context, "隐藏右上角「游戏中心」",
+                    "从首页右上角移除游戏中心入口；默认保留，重载主界面后生效",
+                    FbaPrefs.homeHideGameCenter(), theme,
+                    checked -> {
+                        FbaPrefs.setHomeHideGameCenter(checked);
+                        promptRestart(context, "右上角游戏中心入口");
+                    }));
             gestureCard.addView(switchRow(context, "长按复制简介",
                     "关闭后长按简介不再复制，连宿主的「已复制」提示一并屏蔽",
                     FbaPrefs.descCopy(), theme,
@@ -905,10 +912,15 @@ public final class FbaSettings {
      * 提供「立即重载」（recreate，约 1 秒、不退出登录）或稍后自行重启。
      */
     private static void promptRestart(final Context context) {
+        promptRestart(context, "底边栏入口");
+    }
+
+    /** Shared reload prompt for settings the host only reads while building the main UI. */
+    private static void promptRestart(final Context context, final String subject) {
         final Activity activity = activityOf(context);
         new AlertDialog.Builder(context)
                 .setTitle("需要重启生效")
-                .setMessage("底边栏入口的修改已保存，需要重启哔哩哔哩后生效。\n\n"
+                .setMessage(subject + "的修改已保存，需要重启哔哩哔哩后生效。\n\n"
                         + "点「立即重载」会重新加载主界面（约 1 秒），不会退出登录；"
                         + "也可以点「稍后」，下次打开宿主时自动生效。")
                 .setPositiveButton("立即重载", (dialog, which) -> {

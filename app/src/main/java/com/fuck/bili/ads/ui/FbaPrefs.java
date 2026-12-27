@@ -41,6 +41,7 @@ public final class FbaPrefs {
     // ---- 界面精简 / 手势 ----
     private static final String KEY_NAV_HIDE_MALL = "nav_hide_mall";
     private static final String KEY_NAV_HIDE_PUBLISH = "nav_hide_publish";
+    private static final String KEY_HOME_HIDE_GAME_CENTER = "home_hide_game_center";
     private static final String KEY_DESC_COPY = "desc_copy";
     private static final String KEY_LAST_MODULE_CODE = "last_module_code";
     private static final String KEY_STORY_AVATAR_JUMP = "story_avatar_jump";
@@ -266,6 +267,15 @@ public final class FbaPrefs {
 
     public static void setNavHidePublish(boolean value) {
         putBoolean(KEY_NAV_HIDE_PUBLISH, value);
+    }
+
+    /** Hide the game-center entry at the top-right corner of the home page; keep it by default. */
+    public static boolean homeHideGameCenter() {
+        return getBoolean(KEY_HOME_HIDE_GAME_CENTER, false);
+    }
+
+    public static void setHomeHideGameCenter(boolean value) {
+        putBoolean(KEY_HOME_HIDE_GAME_CENTER, value);
     }
 
     /** 长按简介复制整段文字。 */
