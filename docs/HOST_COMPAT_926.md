@@ -126,3 +126,79 @@ AdUnderPlayerScrollBehavior, Function0, boolean)` 真正挂载广告；数据/�
   `StoryComposeFilterTest` 3 项、`UnderPlayerAdSniperTest` 2 项、`StoryContentFilterTest` 增 2 项）。
 - 9.25.0 真机：安装后启动日志确认新版 Hook 安装成功、无崩溃；旧版兼容 Hook 仍在。
 - 9.26.0 真机：尚未验证；本预发布版本为“尝试修复”，欢迎在 9.26.0 设备上反馈结果。
+
+## 4. 1.4.8 二次修复（依据 2026-12-28 19:04 日志）
+
+`FuckBiliAds-20261228-190420.log.txt`（1.4.7-pre on 9.26.0）显示：
+
+- `[UNDERPLAYER]` 新版视频下方广告拦截有 4 次运行期命中，说明该链路已拦住。
+- `[PAUSE]` 仅有安装日志、运行期 0 命中；`story(compose)` 仅剔除 1 条“直播 *1”，没有
+  “影视/番剧”或广告剔除记录，带小火箭图标的推广视频既未剔除也未跳过。
+- 首页信息流仍出现 `cm_double_v9` / `ad_inline_av` 广告卡片未替换。
+
+### 4.1 小视频过滤只覆盖了初始替换批次
+
+9.26 新 Compose 播放器的 `com.bilibili.story.feed.FeedScope` 有多个列表写入口，**只有
+`s(List, ...)`（replaceItems）走实例方法**，其余入口都直接调用静态默认参数桥
+`FeedScope.A(FeedScope, List, int, PreloadReason, ..., PreloadReason, ... , int)`，该桥最终
+`MutableStateFlow.setValue(b5h0(..., list, index, ...))`：
+
+| 入口 | 作用 | 原 1.4.7 Hook 是否覆盖 |
+|---|---|---|
+| `s` replaceItems | 首屏/刷新替换列表 | 是 |
+| `u` seedAnchorItem | 入口埋 route card / sub anchor（点击进入的“影视”锚点卡由 `StoryFeedLifecycleCoordinator.prepareLocked` 走这里） | 否 |
+| `b` appendItems / loadMore | 追加下一页 | 否 |
+| `k` prependItems / loadPrevious | 前插上一页 | 否 |
+| `g` insertItems | `StorySpaceAdService` 插入空间广告卡 | 否 |
+| `f` focus | 聚焦时更新列表 | 否 |
+
+因此 1.4.7 的 `StoryComposeFilter` 只过滤了首屏 `s` 批次，入口埋入的影视卡与后续加载、空间广告
+全部绕过。1.4.8 改为**同时 Hook 静态 `A` 与实例 `s`**：`A` 第 1 参（索引 1）是 List、第 2 参（索引 2）
+是初始 index，过滤 List 并按“当前 index 之前被剔除的条数”修正 index，覆盖全部六个入口。
+
+### 4.2 新条目的广告/内容类型权威判据：`BusinessKind`
+
+新条目 `o5q2` 不再使用旧 `StoryDetail.adInfo.feedIsAd`：
+
+- `o5q2.g` 为业务对象 `ldn`，`ldn.d` 是公开枚举 `com.bilibili.story.item.api.BusinessKind`；
+- `jaq2` 映射：`vertical_pgc`→`OGV`（影视/番剧）、`vertical_live`→`LIVE`、
+  `vertical_course`→`CHEESE`、`vertical_preview_av`→UGC+`StoryItemKind.PREVIEW`；
+  `vertical_ad_av` / `vertical_ad_live` / `vertical_ad_picture` /
+  `vertical_ad_placeholder_rewarded` 在 `ad_info` 非空时→`AD`，`vertical_iaa_rewarded`→`AD`；
+- 宿主自己也以 `BusinessKind.AD` 判定广告（`StoryFeedAdBridge`、`v9q2` 等）；
+- `o5q2.T` 是 `ad_info` 原始 JSON（键为 `nature_ad` / `creative_id` / `extra.track_id` 等），
+  不包含旧 `feedIsAd`，所以之前的 JSON 字面量匹配不可靠。
+
+1.4.8 的 `StoryContentFilter` 改为结构扫描条目对象及其嵌套业务对象中的
+`*BusinessKind` / `*StoryItemKind` 枚举值作主判据，旧的 `goto` / `gotoType` 字段值扫描保留用于
+兼容旧模型；`StoryComposeFilter.isAdItem` 以 `BusinessKind.AD` 为主判据（旧
+`StoryAdFilter.isAd` 与 JSON 标记作为兼容兜底）。
+
+### 4.3 漏网广告自动跳过（Compose 新播放器）
+
+旧 `StoryAdSniper` 依赖 `RecyclerView`，在新 `StoryVideoCmpActivity` 上找不到列表，无法跳过漏网广告。
+1.4.8 新增 Compose 兜底：
+
+- Hook 可读类 `com.bilibili.story.page.content.FeedSwipeDriver` 的 `(PagerState, CoroutineScope)`
+  构造器（及 `boolean(int)` / `void(float)` 方法）捕获 driver，反射读取其中的 `PagerState`；
+- `FeedSwipeDriver` 的 `boolean(int)` 方法（结构匹配：返回 boolean、单 int 参）是程序化翻页：
+  `currentPage + delta` 后调用 `PagerState.animateScrollToPage(...)`；
+- 主线程每 350ms 检查一次：仅当顶层 Activity 是 `StoryVideoCmpActivity`、`storySkip` 开启、
+  `PagerState.isScrollInProgress()==false`、当前页对应条目 `isAdItem` 为真时，调用该 driver
+  的 `boolean(1)` 跳下一页；同一广告最多尝试 3 次、间隔 ≥700ms，成功后按 `storyToast` 显示
+  `检测到广告，已跳过！FUCK BILI ADS！`；
+- 旧 `StoryAdSniper` 收到 `StoryVideoCmpActivity` 的 attach 时直接跳过旧 RecyclerView 会话，避免
+  每 10 秒输出 `story list not found`。
+
+### 4.4 首页广告标识补齐
+
+19:04 日志出现 `标识未替换: cm_double_v9`、`cm_double_v9:74`、`ad_inline_av`，为首页双列广告卡。
+`BiliGsonLobotomy.shouldReplaceIdentifier` 由仅 `ad_av/cm_v2/cm` 扩展为**纯值** `cm_*` / `ad_*`
+（仍严格排除含 `:` 的复合 viewType，如 `cm_v2:3`、`cm_double_v9:74`，并保留 `advertisement`
+等普通字符串不动）。
+
+### 4.5 1.4.8 验证范围
+
+- 单测：22 个套件、107 项全部通过（新增 BusinessKind/PREVIEW/AD、静态 A 桥、ad_* 前缀等测试）。
+- 9.26.0 真机：1.4.8 为 **尝试修复版**，通过 Actions `workflow_dispatch` 构建并下载
+  `FuckBiliAds-1.4.8-pre.apk`（不创建 Release、不打 tag），效果待用户测试反馈。

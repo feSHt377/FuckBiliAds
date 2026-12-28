@@ -74,9 +74,14 @@ public class BiliGsonLobotomy {
         if (value == null || value.indexOf(':') >= 0) {
             return false;
         }
-        return value.contains("ad_av")
-                || "cm_v2".equalsIgnoreCase(value)
-                || "cm".equalsIgnoreCase(value);
+        // Pure host identifiers only. Composite values such as cm_v2:3 are
+        // RecyclerView view types and must stay untouched. Cover the newer
+        // pure ad identifiers seen on 9.26 (ad_inline_av, cm_double_v9) as
+        // well as the historical cm / cm_v2 / ad_av values.
+        String lower = value.toLowerCase(java.util.Locale.ROOT);
+        return "cm".equals(lower)
+                || lower.startsWith("cm_")
+                || lower.startsWith("ad_");
     }
 
     private static final java.util.Set<String> sSkippedLogged = new java.util.HashSet<>();

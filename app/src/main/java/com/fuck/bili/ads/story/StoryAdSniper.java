@@ -315,6 +315,13 @@ public final class StoryAdSniper {
     }
 
     private static synchronized void attach(Activity activity) {
+        // 9.26+ Compose story player: handled by StoryComposeFilter. The old
+        // RecyclerView scanner cannot see its pager and would only spam
+        // "story list not found" every 10 seconds.
+        if (activity != null && activity.getClass().getName().contains("StoryVideoCmpActivity")) {
+            detach(null);
+            return;
+        }
         Host host = current;
         if (host != null && host.activity == activity) {
             host.start();

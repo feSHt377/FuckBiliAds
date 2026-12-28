@@ -27,11 +27,10 @@ public class StoryComposeFilterTest {
             return null;
         }
 
-        public static Object A(FakeFeedScope scope, List<Object> list, int i, PreloadReason reason,
-                               boolean z1, boolean z2, boolean z3, String s1, Integer i1,
-                               Object o1, Object o2, String s2, Object o3, Object o4, Object o5,
-                               boolean b1, boolean b2, Object state, boolean z4, Object unused) {
-            return null;
+        public static void A(FakeFeedScope scope, List<Object> list, int i, PreloadReason reason,
+                             boolean z1, boolean z2, boolean z3, String s1, Integer i1,
+                             Object o1, Object o2, String s2, Object o3, Object o4, Object o5,
+                             boolean b1, boolean b2, Object state, boolean z4, Object unused) {
         }
     }
 
@@ -53,6 +52,39 @@ public class StoryComposeFilterTest {
         }
     }
 
+    enum BusinessKind {
+        AD, OGV, CHEESE, LIVE, GAME, UGC, UNKNOWN
+    }
+
+    enum StoryItemKind {
+        VIDEO, LIVE, IMAGE, PREVIEW, PLACEHOLDER, UNKNOWN
+    }
+
+    static final class BusinessHolder {
+        @SuppressWarnings("unused")
+        private final BusinessKind d;
+
+        BusinessHolder(BusinessKind kind) {
+            this.d = kind;
+        }
+    }
+
+    /** Mimics 9.26 o5q2: gotoType may be absent/renamed, BusinessKind is nested. */
+    static final class NewStoryItem {
+        @SuppressWarnings("unused")
+        private final String f;
+        @SuppressWarnings("unused")
+        private final BusinessHolder g;
+        @SuppressWarnings("unused")
+        private final StoryItemKind b;
+
+        NewStoryItem(String type, BusinessKind business, StoryItemKind kind) {
+            this.f = type;
+            this.g = new BusinessHolder(business);
+            this.b = kind;
+        }
+    }
+
     @Test
     public void feedScopeUpdateMethodIsMatchedByShapeNotName() {
         Method update = StoryComposeFilter.findUpdateMethod(FakeFeedScope.class);
@@ -61,6 +93,17 @@ public class StoryComposeFilterTest {
         assertEquals(17, update.getParameterCount());
         assertNull(StoryComposeFilter.findUpdateMethod(NotFeedScope.class));
         assertNull(StoryComposeFilter.findUpdateMethod(null));
+    }
+
+    @Test
+    public void feedScopeStaticBridgeIsMatchedByShape() {
+        Method bridge = StoryComposeFilter.findBridgeMethod(FakeFeedScope.class);
+        assertNotNull(bridge);
+        assertEquals("A", bridge.getName());
+        assertEquals(void.class, bridge.getReturnType());
+        assertEquals(20, bridge.getParameterCount());
+        assertNull(StoryComposeFilter.findBridgeMethod(NotFeedScope.class));
+        assertNull(StoryComposeFilter.findBridgeMethod(null));
     }
 
     @Test
@@ -83,5 +126,39 @@ public class StoryComposeFilterTest {
         assertTrue(StoryComposeFilter.containsFeedIsAdTrue("{\"is_ad\":1}"));
         assertFalse(StoryComposeFilter.containsFeedIsAdTrue("{\"feedIsAd\":false}"));
         assertFalse(StoryComposeFilter.containsFeedIsAdTrue(null));
+    }
+
+    @Test
+    public void businessKindOgvIsRemovedAsPgcEvenWithoutGotoType() {
+        Object pgc = new NewStoryItem(null, BusinessKind.OGV, StoryItemKind.VIDEO);
+        assertEquals("OGV", StoryContentFilter.businessKindOf(pgc));
+        assertEquals(StoryContentFilter.PGC,
+                StoryContentFilter.match(pgc, StoryContentFilter.ALL));
+        assertEquals("影视/番剧",
+                StoryComposeFilter.removalReason(pgc, StoryContentFilter.PGC));
+        assertNull(StoryComposeFilter.removalReason(pgc, StoryContentFilter.LIVE));
+    }
+
+    @Test
+    public void businessKindAdIsDetectedAsAdWithoutJsonMarker() {
+        Object ad = new NewStoryItem("vertical_ad_av", BusinessKind.AD, StoryItemKind.VIDEO);
+        assertEquals("AD", StoryContentFilter.businessKindOf(ad));
+        assertTrue(StoryComposeFilter.isAdItem(ad));
+        assertEquals("广告", StoryComposeFilter.removalReason(ad, 0));
+        assertEquals(0, StoryContentFilter.match(ad, StoryContentFilter.ALL));
+    }
+
+    @Test
+    public void businessKindLiveAndPreviewKindsAreMapped() {
+        Object live = new NewStoryItem(null, BusinessKind.LIVE, StoryItemKind.LIVE);
+        assertEquals(StoryContentFilter.LIVE,
+                StoryContentFilter.match(live, StoryContentFilter.ALL));
+        Object preview = new NewStoryItem(null, BusinessKind.UGC, StoryItemKind.PREVIEW);
+        assertEquals("PREVIEW", StoryContentFilter.itemKindOf(preview));
+        assertEquals(StoryContentFilter.PREVIEW,
+                StoryContentFilter.match(preview, StoryContentFilter.ALL));
+        Object cheese = new NewStoryItem("vertical_course", BusinessKind.CHEESE, StoryItemKind.VIDEO);
+        assertEquals(StoryContentFilter.COURSE,
+                StoryContentFilter.match(cheese, StoryContentFilter.ALL));
     }
 }
