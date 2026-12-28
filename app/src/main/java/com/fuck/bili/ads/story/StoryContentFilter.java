@@ -1,5 +1,8 @@
 package com.fuck.bili.ads.story;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+
 /**
  * Stable, semantic story item type used by the user-configurable playlist filter.
  * Values are read from the host model's {@code goto} field, never obfuscated classes.
@@ -29,7 +32,7 @@ public final class StoryContentFilter {
         if ("vertical_course".equals(type)) {
             return mask & COURSE;
         }
-        if ("vertical_preview_av".equals(type)) {
+        if ("vertical_preview_av".equals(type) || "vertical_preview_av_v2".equals(type)) {
             return mask & PREVIEW;
         }
         return 0;
@@ -37,7 +40,44 @@ public final class StoryContentFilter {
 
     public static String gotoOf(Object item) {
         Object value = StoryView.fieldValue(item, "goto");
-        return value instanceof String ? (String) value : "";
+        if (value instanceof String && !((String) value).isEmpty()) {
+            return (String) value;
+        }
+        // 9.26 Compose story items keep the semantic type in a renamed field
+        // (gotoType). Find it by value instead of hard-coding an obfuscated name.
+        if (item == null) {
+            return "";
+        }
+        for (Class<?> current = item.getClass();
+             current != null && current != Object.class;
+             current = current.getSuperclass()) {
+            for (Field field : current.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers()) || field.getType() != String.class) {
+                    continue;
+                }
+                try {
+                    field.setAccessible(true);
+                    Object fieldValue = field.get(item);
+                    if (fieldValue instanceof String) {
+                        String text = (String) fieldValue;
+                        if (isVerticalType(text)) {
+                            return text;
+                        }
+                    }
+                } catch (Throwable ignored) {
+                    // inaccessible field: continue scanning
+                }
+            }
+        }
+        return "";
+    }
+
+    static boolean isVerticalType(String value) {
+        return "vertical_live".equals(value)
+                || "vertical_pgc".equals(value)
+                || "vertical_course".equals(value)
+                || "vertical_preview_av".equals(value)
+                || "vertical_preview_av_v2".equals(value);
     }
 
     public static String label(int bit) {

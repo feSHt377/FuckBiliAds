@@ -1,0 +1,128 @@
+# B 站 9.26.0 兼容性排查（尝试修复记录）
+
+对象：`E:\下载base(1).apk`（LSPatch 修补包，`assets/lspatch/origin.apk` 清单版本
+`versionCode=9260100 / versionName=9.26.0`）与 `FuckBiliAds-20261228-175156.log.txt`。
+旧版兼容基线：9.23.0 / 9.25.0（`work/reverse/v926` 与 `work/reverse/dex926` 为实际反编译 dex）。
+
+本版 `1.4.7-pre` 中与 9.26.0 相关的改动属于**尝试修复**：已用 9.26.0 dex 做结构核对并在可用的
+9.25.0 真机上做了安装冒烟，9.26.0 真机运行结果等待测试反馈。
+
+## 1. 已确认失效并尝试修复的功能
+
+### 1.1 暂停页广告倒计时与广告拦截
+
+**现象/证据**：日志中旧 Hook 仍显示安装成功：
+
+- `MainHook.PausedPageAd -> AdPausedPagePanel#onCreateView(ViewGroup)`
+- `MainHook.PausedCountDown -> VDPausedPage#getCountDownView(...)`
+- `MainHook.DetailAdShowPanel -> DetailAdService#showPanel(...)`
+
+但运行期间没有 `paused countdown view suppressed`、`paused page ad dismissed` 等日志，暂停页
+照常显示广告与倒计时。
+
+**原因**：9.26.0 播放页改走 `theseus2` 的新暂停流程：
+`com.bilibili.ship.theseus2.united.page.pausedpage.PausedPageController` 通过
+`kntr.app.ad.biz.videodetail.pausedpage.PausedPageAdFlow` 请求暂停广告，结果类型为
+`PausedPageAdResult`（`Ready / StockOnly / NoAd / Error / Unsupported`）。倒计时由
+`AdPausedPageScreenKt` 的 Compose 层渲染，不再经过旧的 `VDPausedPage#getCountDownView` 或
+`AdPausedPagePanel#onCreateView`。
+
+**尝试修复**（`PausedPageAdSniper`）：
+
+- 目标类先按可读类名 `kntr.app.ad.biz.videodetail.pausedpage.PausedPageAdFlowImpl` 加载，若不存在/
+  不匹配则等 DexKit 特征兜底；
+- DexKit 用唯一上报事件字符串 `paused_page_countdown_show` 找候选类；
+- 在候选类上按签名找 `request(PausedPageAdRequest, Continuation): Object` 与
+  `fromViewEndPage(byte[], PausedPagePlayerOrientation)`；
+- 从 `fromViewEndPage` 返回类型（`PausedPageAdResult`）的嵌套类 `NoAd` 取 `INSTANCE`；
+- 两个方法在广告拦截开关开启时直接返回 `NoAd`，Controller 会按“无广告”分支收尾，不进入倒计时、
+  不挂 Compose 广告层；
+- 旧 `AdPausedPagePanel` / `VDPausedPage#getCountDownView` / `DetailAdService#showPanel` Hook 保留，
+  供 9.18~9.25 旧播放页使用。
+
+### 1.2 视频下方 UnderPlayer 广告（截图中的“蔚来 ES8”卡片）
+
+**现象/证据**：9.26.0 播放页暂停后，播放器下方出现带“广告”标记的卡片；旧的
+`ViewBindings.findChildViewById(underplayer_container)` 与
+`VideoRelateAdViewFactory#createViewHolder` Hook 均正常安装，但没有拦住该卡片。
+
+**原因**：9.26.0 详情页新增 Compose 版 UnderPlayer 广告：
+`com.bilibili.ship.theseus2.ugc.ad.AndroidUnderPlayerAdService`（混淆类 `c`）通过
+`h(viewState, Function1)` 判断是否挂载，`g(viewState, Function1, Function1,
+AdUnderPlayerScrollBehavior, Function0, boolean)` 真正挂载广告；数据/面板位于
+`kntr.app.ad.biz.videodetail.underplayer`、`kntr.app.ad.biz.panel`。旧 View 体系 Hook 不会命中。
+
+**尝试修复**（`UnderPlayerAdSniper`）：
+
+- DexKit 用挂载方法读取的唯一设备决策键 `cm.under_video_anim_delay_time` 找候选类，不写死混淆类名；
+- 在候选类上按结构匹配：
+  - 返回 `boolean`、参数为 `(任意, kotlin.jvm.functions.Function1)` 的挂载判定方法；
+  - 返回 `void`、参数为 `(任意, Function1, Function1, *AdUnderPlayerScrollBehavior, Function0, boolean)`
+    的挂载方法；
+- 广告拦截开启时，判定方法返回 `false`，挂载方法直接空操作；关闭广告拦截时原样放行；
+- 旧 `UnderPlayerContainer` / `BiliAdSniper`（`VideoRelateAdViewFactory`）Hook 保留兼容旧版。
+
+### 1.3 小视频自定义剔除（“影视”仍出现）与新版小视频广告
+
+**现象/证据**：日志持续输出
+`story list not found (activity=kntr.common.compose.launcher.StoryVideoCmpActivity)`；
+旧 `StoryAdFilter` 绑定的 `StoryPagerPlayer` 仍能安装 Hook，但 9.26.0 实际使用的是
+`kntr.common.compose.launcher.StoryVideoCmpActivity`（Compose/Vertex 新播放器），不再走
+`StoryPagerPlayer` 的方法，因此入口过滤和自定义内容类型剔除都没有作用。
+
+**原因/新链路**：
+
+- 新小视频条目模型为 `o5q2`（`toString` 可见 `StoryItem(id=..., kind=..., cardGoto=...,
+  gotoType=..., adInfoJson=..., adType=..., naturalAd=...)`）；
+- 语义类型字段在字节码里被重命名为单字母 `f`，值为 `vertical_pgc` / `vertical_live` /
+  `vertical_course` / `vertical_preview_av` / `vertical_preview_av_v2`（由 `jaq2.F` 构造）；
+- 所有刷新/追加/预加载的 `List<o5q2>` 都汇入
+  `com.bilibili.story.feed.FeedScope.s(List, Integer, boolean, PreloadReason, ..., Continuation)`，
+  再调用静态默认参数桥 `A(...)` 更新 `MutableStateFlow<b5h0>`（`b5h0.b` 为当前列表）。
+
+**尝试修复**（`StoryContentFilter` 扩展 + `StoryComposeFilter`）：
+
+- `StoryContentFilter.gotoOf` 先读旧模型 `goto` 字段；若没有，再扫描条目类的 String 字段值是否
+  属于已知 `vertical_*` 语义类型集合，不依赖混淆字段名；`vertical_preview_av_v2` 也映射到
+  “充电/预览视频”；
+- `StoryComposeFilter`：早期按可读类名 `com.bilibili.story.feed.FeedScope`，DexKit 兜底用唯一
+  校验字符串 `Items must belong to feed ` 找类；按形状定位实例 suspend 方法
+  `(List, Integer, boolean, *PreloadReason, ..., Continuation): Object`；
+- 在该方法进入状态更新前过滤 `List` 参数：
+  - 旧 `StoryAdFilter.isAd` 判定广告；新条目扫描 String 字段中的
+    `adInfoJson` 并检查 `feedIsAd`/`is_ad`/`isAd` 标记；
+  - `StoryContentFilter.match(item, mask)` 命中用户启用的类型（如“影视/番剧” `vertical_pgc`）；
+  - 同步修正当前页码（减掉当前页之前被剔除的数量并夹紧范围），保留列表新实例，不改宿主原列表；
+- 旧 `StoryPagerPlayer` 的 `StoryAdFilter` / `StoryAdSniper` Hook 全部保留，仅旧播放器使用。
+
+## 2. 其余 Hook 对 9.26.0 的核对
+
+| 功能 | 9.26.0 日志/静态核对 | 结论 |
+|---|---|---|
+| 首页右上角游戏中心（旧框架 + KHome） | `[HOME] 提前挂载: 旧框架=true KHome=true`，运行日志 `已隐藏右上角游戏中心入口（旧框架）` | 兼容，保留 |
+| 首页广告卡片（`BiliGsonLobotomy`） | 目标类解析为 `mb4`，`拦截广告卡片标识，原始值: cm_v2`；`mb4` 仍含 `rcmd_reason_style/badge_style/uri` 等字段 | 兼容 |
+| 首页 Banner/多视频卡（`BiliCardAdSniper`） | `BiliCardAdSniper.BannerSetCards -> abf#l(List)` 安装成功 | 兼容 |
+| 首页标签屏蔽（1.4.7 新增，`HomeTagFilter`） | 9.26 `PegasusViewModel.getState()` 返回 `ma22`，其 `a` 为 `c5h0`（`List + boolean + 2×Function1`，含 4 参构造器）；`I1` 仍为 11 参静态桥（内部参数类型 `xuz0` 变更但返回结构不变）；`mb4` 标签字段与 `uri.player_preload.qn_feature` 仍在 | 结构查找兼容，待 9.26 真机验证 |
+| 首页标签屏蔽（规则 UI/配置/补拉） | 读取宿主私有配置、`I1` 调用方式不变 | 兼容，待真机验证 |
+| 开屏请求拦截 | `OkHttpClient$Builder#build` 安装；日志 `拦截开屏请求 /x/v2/splash/list|show|brand/list` | 兼容 |
+| 开屏缓存展示兜底 | `BaseSplash#qb(boolean)` 安装成功（`缓存展示兜底已安装`） | 兼容 |
+| 开屏缓存广告页创建拦截 | `SplashManager` 旧静态工厂方法已不存在（日志 `NoSuchMethodException: SplashManager commercial page factory`） | **旧入口失效，尝试失败的残留项**；展示兜底仍在，本次未改签名 |
+| 对象层 Pegasus 原始响应过滤（`GlobalAdSniperEngine`） | `PegasusGsonParser parse(ResponseBody)` 在 9.23/9.25 已失败（解析器为 `TypeAdapter`，无此方法） | 历史既有问题，非 9.26 回归；首页广告实际由 `BiliGsonLobotomy`+Banner Hook 处理 |
+| 播放页旧广告 Hook（`MainHook.PausedPageAd/PausedCountDown/DetailAdShowPanel/UnderPlayerContainer`） | 均安装成功但 9.26 新链路不调用 | 保留作为旧版兼容；新链路由 1.1/1.2 两个 Sniper 覆盖 |
+| 旧关联广告工厂（`BiliAdSniper`） | `VideoRelateAdViewFactory#createViewHolder` 安装成功 | 旧版兼容保留；新版 UnderPlayer 另走新 Hook |
+| 小视频旧 Hook（`StoryAdFilter`/`StoryAdSniper`/`StoryShareMark`/`StoryGesture`/`StoryAvatarJump`） | 旧类仍存在且安装成功；新播放器为 `StoryVideoCmpActivity` | 旧版兼容保留；新播放器由 `StoryComposeFilter` 覆盖 |
+| 底栏隐藏会员购/发布（`BiliBottomNavSniper`） | `ndt2#a(Garb,int)` 与 `BaseMainFrameFragment` 三个 Hook 安装成功 | 兼容（沿用旧主页框架） |
+| 关注页广告/设置（`FollowingListAdSniper`/`FollowingTopLeftButton`） | `DynAllReply` 与 `ExhibitionFragment#onCreateView` Hook 全部安装成功 | 未发现 9.26 失效证据，保留 |
+| 直播间 WebView 广告（`LiveRoomAdSniper`） | `NativeWebView$d#shouldInterceptRequest` 安装成功 | 兼容待验证 |
+| 视频提及组件（`BiliMentionedSniper`） | `sz33#bindToView/createViewEntry` 安装成功 | 兼容待验证 |
+| 免流提示（`FreeDataToastSniper`） | `NetworkShowToastService#f(ContinuationImpl)` 安装成功 | 兼容待验证 |
+| 设置入口（`MineServiceEntry`） | 日志 `mine entry injected`、`mine entry clicked`、`settings opened`；9.26 分组变为 `group 5, item 4` | 兼容 |
+| 弹幕发送者/分享标记/简介复制/宿主更新/底栏装扮重排 | 对应 Hook 在 9.26 日志中均安装成功 | 未发现失效证据，保留 |
+| HD 缓存开屏页（`HdCachedPageGate`） | 手机版日志报 HD 类不存在 | 正常（仅 HD 包启用） |
+
+## 3. 验证
+
+- 单测：22 个测试套件、103 项全部通过（新增 `PausedPageAdSniperTest` 3 项、
+  `StoryComposeFilterTest` 3 项、`UnderPlayerAdSniperTest` 2 项、`StoryContentFilterTest` 增 2 项）。
+- 9.25.0 真机：安装后启动日志确认新版 Hook 安装成功、无崩溃；旧版兼容 Hook 仍在。
+- 9.26.0 真机：尚未验证；本预发布版本为“尝试修复”，欢迎在 9.26.0 设备上反馈结果。

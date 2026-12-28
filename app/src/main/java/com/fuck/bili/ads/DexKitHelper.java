@@ -76,6 +76,12 @@ public class DexKitHelper {
     // Legacy home top-right menu provider, located by its game-center AB-test strings.
     public String HOME_MENU_PROVIDER_CLASS = "";
     public String HOME_MENU_PROVIDER_METHOD = "";
+    // New (theseus2) paused-page ad flow candidates, found by countdown report string.
+    public String PAUSE_AD_FLOW_CLASSES = "";
+    // New Compose story feed state classes, found by FeedScope validation message.
+    public String STORY_FEED_SCOPE_CLASSES = "";
+    // New under-player ad service classes, found by the mount-delay DD key.
+    public String UNDERPLAYER_AD_SERVICE_CLASSES = "";
     private static final String TAG = "dexkitHelper";
 
     // 开启测试模式，强制扫描并打印结果
@@ -131,6 +137,9 @@ public class DexKitHelper {
                     HOME_GAME_CENTER_MENU_CLASSES = cacheProps.getProperty("HOME_GAME_CENTER_MENU_CLASSES", HOME_GAME_CENTER_MENU_CLASSES);
                     HOME_MENU_PROVIDER_CLASS = cacheProps.getProperty("HOME_MENU_PROVIDER_CLASS", HOME_MENU_PROVIDER_CLASS);
                     HOME_MENU_PROVIDER_METHOD = cacheProps.getProperty("HOME_MENU_PROVIDER_METHOD", HOME_MENU_PROVIDER_METHOD);
+                    PAUSE_AD_FLOW_CLASSES = cacheProps.getProperty("PAUSE_AD_FLOW_CLASSES", PAUSE_AD_FLOW_CLASSES);
+                    STORY_FEED_SCOPE_CLASSES = cacheProps.getProperty("STORY_FEED_SCOPE_CLASSES", STORY_FEED_SCOPE_CLASSES);
+                    UNDERPLAYER_AD_SERVICE_CLASSES = cacheProps.getProperty("UNDERPLAYER_AD_SERVICE_CLASSES", UNDERPLAYER_AD_SERVICE_CLASSES);
 
                     needScan = false;
                 }
@@ -178,6 +187,51 @@ public class DexKitHelper {
                             + HOME_MENU_PROVIDER_CLASS + "#" + HOME_MENU_PROVIDER_METHOD);
                 } catch (Throwable t) {
                     Log.d(TAG, "legacy home menu provider lookup failed: " + t.getMessage());
+                }
+
+                try {
+                    List<MethodData> pauseCountdownMethods = bridge.findMethod(FindMethod.create()
+                            .matcher(MethodMatcher.create()
+                                    .usingStrings("paused_page_countdown_show"))
+                    );
+                    java.util.LinkedHashSet<String> pauseClasses = new java.util.LinkedHashSet<>();
+                    for (MethodData method : pauseCountdownMethods) {
+                        pauseClasses.add(method.getClassName());
+                    }
+                    PAUSE_AD_FLOW_CLASSES = String.join(",", pauseClasses);
+                    Log.d(TAG, "pause ad flow candidate classes: " + PAUSE_AD_FLOW_CLASSES);
+                } catch (Throwable t) {
+                    Log.d(TAG, "pause ad flow lookup failed: " + t.getMessage());
+                }
+
+                try {
+                    List<MethodData> storyFeedScopeMethods = bridge.findMethod(FindMethod.create()
+                            .matcher(MethodMatcher.create()
+                                    .usingStrings("Items must belong to feed "))
+                    );
+                    java.util.LinkedHashSet<String> storyScopeClasses = new java.util.LinkedHashSet<>();
+                    for (MethodData method : storyFeedScopeMethods) {
+                        storyScopeClasses.add(method.getClassName());
+                    }
+                    STORY_FEED_SCOPE_CLASSES = String.join(",", storyScopeClasses);
+                    Log.d(TAG, "story feed scope candidate classes: " + STORY_FEED_SCOPE_CLASSES);
+                } catch (Throwable t) {
+                    Log.d(TAG, "story feed scope lookup failed: " + t.getMessage());
+                }
+
+                try {
+                    List<MethodData> underPlayerMethods = bridge.findMethod(FindMethod.create()
+                            .matcher(MethodMatcher.create()
+                                    .usingStrings("cm.under_video_anim_delay_time"))
+                    );
+                    java.util.LinkedHashSet<String> underPlayerClasses = new java.util.LinkedHashSet<>();
+                    for (MethodData method : underPlayerMethods) {
+                        underPlayerClasses.add(method.getClassName());
+                    }
+                    UNDERPLAYER_AD_SERVICE_CLASSES = String.join(",", underPlayerClasses);
+                    Log.d(TAG, "underplayer ad service candidate classes: " + UNDERPLAYER_AD_SERVICE_CLASSES);
+                } catch (Throwable t) {
+                    Log.d(TAG, "underplayer ad service lookup failed: " + t.getMessage());
                 }
 
                 MethodMatcher matcher1 = MethodMatcher.create()
@@ -618,6 +672,9 @@ public class DexKitHelper {
                 cacheProps.setProperty("HOME_GAME_CENTER_MENU_CLASSES", HOME_GAME_CENTER_MENU_CLASSES);
                 cacheProps.setProperty("HOME_MENU_PROVIDER_CLASS", HOME_MENU_PROVIDER_CLASS);
                 cacheProps.setProperty("HOME_MENU_PROVIDER_METHOD", HOME_MENU_PROVIDER_METHOD);
+                cacheProps.setProperty("PAUSE_AD_FLOW_CLASSES", PAUSE_AD_FLOW_CLASSES);
+                cacheProps.setProperty("STORY_FEED_SCOPE_CLASSES", STORY_FEED_SCOPE_CLASSES);
+                cacheProps.setProperty("UNDERPLAYER_AD_SERVICE_CLASSES", UNDERPLAYER_AD_SERVICE_CLASSES);
 
 
                 cacheFile.getParentFile().mkdirs();

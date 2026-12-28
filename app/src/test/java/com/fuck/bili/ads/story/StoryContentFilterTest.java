@@ -35,6 +35,28 @@ public class StoryContentFilterTest {
         assertEquals(0, StoryContentFilter.match(new Object(), StoryContentFilter.ALL));
     }
 
+    @Test
+    public void renamedGotoTypeFieldIsStillMatchedByValue() {
+        Object renamed = new RenamedModel("vertical_pgc");
+        assertEquals(StoryContentFilter.PGC,
+                StoryContentFilter.match(renamed, StoryContentFilter.ALL));
+        assertEquals(0, StoryContentFilter.match(renamed, StoryContentFilter.LIVE));
+        assertEquals("vertical_pgc", StoryContentFilter.gotoOf(renamed));
+        assertEquals(StoryContentFilter.PREVIEW,
+                StoryContentFilter.match(new RenamedModel("vertical_preview_av_v2"),
+                        StoryContentFilter.ALL));
+    }
+
+    @Test
+    public void newContentTypeHelperRejectsArbitraryStrings() {
+        assertEquals(0, StoryContentFilter.match(new RenamedModel("vertical_ad_live"),
+                StoryContentFilter.ALL));
+        assertEquals(0, StoryContentFilter.match(new RenamedModel("av"),
+                StoryContentFilter.ALL));
+        assertTrue(StoryContentFilter.isVerticalType("vertical_pgc"));
+        assertFalse(StoryContentFilter.isVerticalType("pgc"));
+    }
+
     private static Object item(String type) {
         return new Model(type);
     }
@@ -54,6 +76,16 @@ public class StoryContentFilterTest {
 
         public String getGoto() {
             return type;
+        }
+    }
+
+    /** Mimics the 9.26 obfuscated story item: semantic type lives in field f. */
+    private static final class RenamedModel {
+        @SuppressWarnings("unused")
+        private final String f;
+
+        RenamedModel(String type) {
+            this.f = type;
         }
     }
 }

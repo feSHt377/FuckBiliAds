@@ -14,6 +14,7 @@ import com.fuck.bili.ads.core.NativeHooks;
 import com.fuck.bili.ads.core.Reflect;
 import com.fuck.bili.ads.settings.FollowingTopLeftButton;
 import com.fuck.bili.ads.story.StoryAdSniper;
+import com.fuck.bili.ads.story.StoryComposeFilter;
 import com.fuck.bili.ads.ui.FbaLog;
 import com.fuck.bili.ads.ui.FbaPrefs;
 import com.fuck.bili.ads.ui.FbaRuntime;
@@ -107,6 +108,8 @@ public class MainHook extends XposedModule {
             // 先按可读类名 + 方法签名同步挂载，扫描完成后再走 DexKit 兜底。
             install("首页右上角游戏中心(提前)", () -> HomeGameCenterSniper.hookEarly(classLoader));
             install("首页标签屏蔽", () -> HomeTagFilter.hookEarly(classLoader));
+            install("新版暂停页广告(提前)", () -> PausedPageAdSniper.hookEarly(classLoader));
+            install("小视频(新版)", () -> StoryComposeFilter.hook(classLoader));
         }
 
         // ---- 不依赖 DexKit 的 hook：立刻装，启动页/弹幕/小视频等功能不等扫描 ----
@@ -227,6 +230,9 @@ public class MainHook extends XposedModule {
         if (!Host.isHdPackage(packageName)) {
             // Preference is checked at runtime; the host refreshes the top-right list on its own.
             install("首页右上角游戏中心", () -> HomeGameCenterSniper.hook(classLoader, helper));
+            install("新版暂停页广告(兜底)", () -> PausedPageAdSniper.hookFromDexKit(classLoader, helper));
+            install("小视频(新版兜底)", () -> StoryComposeFilter.hookFromDexKit(classLoader, helper));
+            install("视频下方广告(新版)", () -> UnderPlayerAdSniper.hookFromDexKit(classLoader, helper));
         }
         if (shouldRunDescCopyFix) {
             install("简介复制", () -> descCopyFix(classLoader, helper));
