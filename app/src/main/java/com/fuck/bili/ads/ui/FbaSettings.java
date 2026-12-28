@@ -37,6 +37,8 @@ import com.fuck.bili.ads.BuildConfig;
 import com.fuck.bili.ads.BiliBottomNavSniper;
 import com.fuck.bili.ads.BiliUpdateSniper;
 import com.fuck.bili.ads.core.Host;
+import com.fuck.bili.ads.settings.HomeTagFilterConfig;
+import com.fuck.bili.ads.settings.HomeTagFilterSettings;
 import com.fuck.bili.ads.story.StoryAdFilter;
 import com.fuck.bili.ads.story.StoryAdSniper;
 import com.fuck.bili.ads.story.StoryContentFilter;
@@ -123,6 +125,7 @@ public final class FbaSettings {
             Toast.makeText(context, "请在哔哩哔哩内打开设置", Toast.LENGTH_SHORT).show();
             return;
         }
+        HomeTagFilterConfig.init(context);
         try {
             final boolean night = isNight(context);
             final Theme theme = new Theme(night);
@@ -203,6 +206,11 @@ public final class FbaSettings {
                         FbaPrefs.setHomeHideGameCenter(checked);
                         promptRestart(context, "右上角游戏中心入口");
                     }));
+            if (!Host.isHd()) {
+                gestureCard.addView(actionRow(context, "按标签屏蔽首页视频",
+                        HomeTagFilterConfig.summary(), theme,
+                        v -> HomeTagFilterSettings.show(context)));
+            }
             gestureCard.addView(switchRow(context, "长按复制简介",
                     "关闭后长按简介不再复制，连宿主的「已复制」提示一并屏蔽",
                     FbaPrefs.descCopy(), theme,

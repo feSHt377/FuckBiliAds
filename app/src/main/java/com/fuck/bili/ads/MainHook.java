@@ -106,6 +106,7 @@ public class MainHook extends XposedModule {
             // 首页顶栏在进程启动后很快构建，等 DexKit 扫描完成再挂就晚了：
             // 先按可读类名 + 方法签名同步挂载，扫描完成后再走 DexKit 兜底。
             install("首页右上角游戏中心(提前)", () -> HomeGameCenterSniper.hookEarly(classLoader));
+            install("首页标签屏蔽", () -> HomeTagFilter.hookEarly(classLoader));
         }
 
         // ---- 不依赖 DexKit 的 hook：立刻装，启动页/弹幕/小视频等功能不等扫描 ----
