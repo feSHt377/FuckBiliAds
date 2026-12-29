@@ -118,8 +118,23 @@ public final class FbaSettings {
         if (context == null) {
             return;
         }
-        if (current != null && current.isShowing()) {
-            return;
+        if (current != null) {
+            if (isDialogUsable(current)) {
+                return;
+            }
+            // The host task/activity may have been rebuilt (for example by the
+            // module-update auto restart) while the dialog was open. The old
+            // Dialog's isShowing() can stay true even though its window and
+            // activity are gone, which used to block every later open().
+            Dialog stale = current;
+            current = null;
+            try {
+                if (stale.isShowing()) {
+                    stale.dismiss();
+                }
+            } catch (Throwable ignored) {
+                // already detached
+            }
         }
         if (activityOf(context) == null) {
             Toast.makeText(context, "请在哔哩哔哩内打开设置", Toast.LENGTH_SHORT).show();
@@ -138,6 +153,11 @@ public final class FbaSettings {
                     ? android.R.style.Theme_DeviceDefault_NoActionBar
                     : android.R.style.Theme_DeviceDefault_Light_NoActionBar);
             current = dialog;
+            dialog.setOnDismissListener(d -> {
+                if (current == d) {
+                    current = null;
+                }
+            });
 
             LinearLayout root = new LinearLayout(context);
             root.setOrientation(LinearLayout.VERTICAL);
@@ -1194,6 +1214,45 @@ public final class FbaSettings {
             c = ((android.content.ContextWrapper) c).getBaseContext();
         }
         return null;
+    }
+
+    private static boolean isDialogUsable(Dialog dialog) {
+        try {
+            if (dialog == null || !dialog.isShowing()) {
+                return false;
+            }
+            Activity owner = activityOf(dialog.getContext());
+            if (owner == null || owner.isFinishing() || owner.isDestroyed()) {
+                return false;
+            }
+            Window window = dialog.getWindow();
+            if (window == null) {
+                return false;
+            }
+            View decor = window.getDecorView();
+            return decor != null && decor.isAttachedToWindow();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /**
+     * Closes an active settings dialog before the host task is rebuilt by the
+     * module-update auto restart. Must be called on the main thread.
+     */
+    public static void dismissActive() {
+        Dialog dialog = current;
+        current = null;
+        if (dialog == null) {
+            return;
+        }
+        try {
+            if (dialog.isShowing()) {
+                dialog.dismiss();
+            }
+        } catch (Throwable ignored) {
+            // window already gone
+        }
     }
 
     private static boolean isNight(Context context) {

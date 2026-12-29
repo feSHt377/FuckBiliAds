@@ -9,6 +9,7 @@ import android.widget.Toast;
 import com.fuck.bili.ads.core.Host;
 import com.fuck.bili.ads.ui.FbaLog;
 import com.fuck.bili.ads.ui.FbaPrefs;
+import com.fuck.bili.ads.ui.FbaSettings;
 
 /**
  * Restarts the host task once after the module itself was updated.
@@ -59,6 +60,7 @@ final class UpdateRestart {
      */
     private static void restart(Context context) {
         try {
+            FbaSettings.dismissActive();
             Intent intent = context.getPackageManager().getLaunchIntentForPackage(Host.packageName());
             if (intent == null) {
                 FbaLog.w("[RESTART] launcher intent unavailable");

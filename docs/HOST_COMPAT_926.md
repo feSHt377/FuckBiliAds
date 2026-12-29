@@ -202,3 +202,18 @@ AdUnderPlayerScrollBehavior, Function0, boolean)` 真正挂载广告；数据/�
 - 单测：22 个套件、107 项全部通过（新增 BusinessKind/PREVIEW/AD、静态 A 桥、ad_* 前缀等测试）。
 - 9.26.0 真机：1.4.8 为 **尝试修复版**，通过 Actions `workflow_dispatch` 构建并下载
   `FuckBiliAds-1.4.8-pre.apk`（不创建 Release、不打 tag），效果待用户测试反馈。
+
+### 4.6 1.4.9：修复模块更新重载后无法进入模块设置
+
+现象：模块更新后 `UpdateRestart` 用 `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TASK` 重建宿主任务；
+若重载前打开过设置对话框，静态字段 `FbaSettings.current` 仍指向旧 Dialog。旧 Dialog 的
+`isShowing()` 可能继续为 true（窗口和 Activity 已销毁），`FbaSettings.show()` 一直提前返回，点击
+「我的 → FuckBiliAds」再无响应。1.4.9 修复：
+
+- `FbaSettings.show()` 先校验 `current` 所属 Activity 是否仍在、未 finishing/destroyed，且窗口
+  DecorView 仍 attached；陈旧引用会被清空并 dismiss，再正常创建新设置对话框；
+- 设置 Dialog 注册 `OnDismissListener`，关闭后清理 `current`；
+- `UpdateRestart.restart()` 在重建宿主任务前调用 `FbaSettings.dismissActive()`，主动关闭仍显示的
+  设置弹窗，避免跨任务重建残留（同时消除 WindowLeaked 风险）。
+
+版本号升至 `1.4.9 / 10409`；本版通过 Actions `workflow_dispatch` 仅构建下载，不创建 Release、不打 tag。
