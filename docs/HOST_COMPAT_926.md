@@ -217,3 +217,43 @@ AdUnderPlayerScrollBehavior, Function0, boolean)` 真正挂载广告；数据/�
   设置弹窗，避免跨任务重建残留（同时消除 WindowLeaked 风险）。
 
 版本号升至 `1.4.9 / 10409`；本版通过 Actions `workflow_dispatch` 仅构建下载，不创建 Release、不打 tag。
+
+## 5. 1.5.0：拦截非 WiFi 流量消耗浮窗 / 免流引导广告
+
+现象：9.26.0 普通视频使用移动数据播放时，出现类似暂停广告浮层的流量消耗提示/免流引导
+广告。排查 9.26.0 dex 后确认新版播放器（theseus2）的流量提示已迁移：
+
+- `com.bilibili.ship.theseus2.united.player.mediaplay.network.NetworkShowToastService`
+  的 `g()` 触发 `tryToShowFreeDataGuideToast`，最终通过 `PlayerToastService` 在播放器左侧
+  展示 `NetworkFreeDataGuideContent` 浮窗 8 秒（标题/描述/“开通免流服务”按钮来自
+  `TFInfo` 的 `z3` 内容，带关闭箭头）；`c/d/e/f` 是 suspend 的流量提示方法，分别显示
+  “非Wi-Fi播放，当前清晰度播完约为%1$sM流量”等蜂窝提示、免流提示及免流失败提示。
+- 旧 `FreeDataToastSniper` 的 DexKit 特征只搜索旧包名
+  `com.bilibili.ship.theseus.united...` 并且只 Hook 旧方法 `f`，无法命中 9.26 的
+  theseus2 新类。
+- 新版 Compose 全屏网络限制层 `TheseusNetworkLimitedWidget` 由
+  `PlayerNetworkLimitService`（状态类 `oyt1`）驱动，文案含“当前为非WiFi环境”/“流量消耗”，
+  按钮为“开通免流 / 继续播放”；点击继续会调用状态中的 `Function1<Boolean, Unit>` 回调并
+  取消请求任务、释放浮层。
+- 旧播放器 `PlayerNetworkService.m(String, boolean, boolean)` 也会弹出与流量消耗相关的
+  `PlayerToast`。
+
+1.5.0 修复：
+
+- `FreeDataToastSniper.hookEarly()` 在启动早期同时匹配 theseus2 与 theseus1 的
+  `NetworkShowToastService`（按结构：无参 void 方法 = 免流引导触发；返回 `Object` 且参数
+  含 `Continuation`/`ContinuationImpl` 的 suspend 方法 = 各种流量提示/免流提示）；在
+  `FbaPrefs.blockPlay()` 开启时直接拦截为 no-op / `kotlin.Unit`，不再进入
+  `PlayerToastService` 排队；旧混淆回退路径继续保留。
+- 旧播放器的 `PlayerNetworkService.m(String, boolean, boolean)` 一并拦截。
+- 对 `PlayerNetworkLimitService` 的状态更新方法（唯一接收状态对象的 void 单参方法）安装
+  Hook：当状态携带继续播放回调时，在主线程 50ms/350ms/900ms 触发该回调（传 `false`，
+  不修改宿主“移动网络自动播放”偏好）并清除浮层标志，达到自动“继续播放”且不显示
+  非 WiFi 流量浮层的效果。
+- 全部拦截受 `FbaPrefs.blockPlay()`（设置中的「播放页与暂停页广告」）控制，关闭开关后恢复
+  宿主原行为；`MainHook` 在早期阶段提前安装，DexKit 阶段仍保留旧版兜底安装。
+- 版本号升至 `1.5.0 / 10500`。
+
+验证：新增 `FreeDataToastSniperTest` 3 项（无参 void 引导触发、suspend 方法形状、
+旧播放器方法形状）；单测 23 个套件 110 项全绿；本地 `assembleDebug` 与 `assembleRelease`
+编译通过。9.26.0 真机：待验证。

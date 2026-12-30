@@ -110,6 +110,7 @@ public class MainHook extends XposedModule {
             install("首页标签屏蔽", () -> HomeTagFilter.hookEarly(classLoader));
             install("新版暂停页广告(提前)", () -> PausedPageAdSniper.hookEarly(classLoader));
             install("小视频(新版)", () -> StoryComposeFilter.hook(classLoader));
+            install("流量提示(提前)", () -> FreeDataToastSniper.hookEarly(classLoader));
         }
 
         // ---- 不依赖 DexKit 的 hook：立刻装，启动页/弹幕/小视频等功能不等扫描 ----
