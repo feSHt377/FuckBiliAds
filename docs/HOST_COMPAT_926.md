@@ -7,6 +7,8 @@
 本版 `1.4.7-pre` 中与 9.26.0 相关的改动属于**尝试修复**：已用 9.26.0 dex 做结构核对并在可用的
 9.25.0 真机上做了安装冒烟，9.26.0 真机运行结果等待测试反馈。
 
+> 最新 `1.5.2` 对 9.25 / 9.26 的适配范围与验证状态见第 6 节。
+
 ## 1. 已确认失效并尝试修复的功能
 
 ### 1.1 暂停页广告倒计时与广告拦截
@@ -257,3 +259,22 @@ AdUnderPlayerScrollBehavior, Function0, boolean)` 真正挂载广告；数据/�
 验证：新增 `FreeDataToastSniperTest` 3 项（无参 void 引导触发、suspend 方法形状、
 旧播放器方法形状）；单测 23 个套件 110 项全绿；本地 `assembleDebug` 与 `assembleRelease`
 编译通过。9.26.0 真机：待验证。
+
+## 6. 1.5.2 最新适配汇总（9.25 / 9.26）
+
+截至 `1.5.2 / versionCode 10502`（2026-12-31），9.25.0 与 9.26.0 已纳入以下适配：
+
+| 能力 | 9.25.0（9250300） | 9.26.0（9260100） |
+|---|---|---|
+| 首页列表 Hook | `getState() -> us12.a -> g0h0`，`I1` 11 参桥结构匹配 | `getState() -> ma22.a -> c5h0`，`I1` 11 参桥结构匹配 |
+| 首页推荐类型过滤（广告/漫画/番剧/直播等 13 类） | `HomeTagFilter` + `HomeContentFilter`；`goto=comic` 显式漫画分支（`hzl2`） | `HomeTagFilter` + `HomeContentFilter`；`goto=comic` 显式漫画分支（`jhm2`）、Gson 混淆字段按 getter/注解读取 |
+| 漫画卡片兜底 | `bilibili://comic/...` / `manga.bilibili.com` 路由；精确「漫画」样式角标 | 同左；另支持 `BasePegasusData` 新卡片结构 |
+| 暂停页 / 视频下方广告 | theseus2 流程适配，旧播放器 Hook 保留 | theseus2 + Compose 新流程适配 |
+| 小视频（Compose 播放器） | `StoryComposeFilter` 同时 Hook 静态 A 桥与实例 s；`BusinessKind` 判据；漏网广告跳过 | 同左 |
+| 移动网络流量提示 / 免流引导 | theseus2 / theseus1 `NetworkShowToastService` 与 `PlayerNetworkLimitService` 适配 | 同左 |
+| 广告标识与主页广告 | `BiliGsonLobotomy` 纯值 `cm_*` / `ad_*` 替换，运行时遵循 `blockFeed` | 同左；首页广告卡 `getBizType()==AD` / `ad_info` / `cm_info` 判定 |
+| 版本验证 | 1.4.7 真机安装冒烟通过；后续版本基于同构核对与用户反馈 | 结构核对完成；部分 1.4.x/1.5.x 测试日志来自用户设备，1.5.2 真机持续回归 |
+
+最新测试包（Actions 仅构建，不创建 Release / tag）：`work/ci-1.5.2/FuckBiliAds-1.5.2.apk`
+（`versionCode=10502` / `versionName=1.5.2`，正式签名 `CN=FuckBiliAds`）。单测 24 套件 121 项全绿，
+`assembleDebug` / `assembleRelease` 编译通过；9.25 / 9.26 最新版真机结果欢迎继续反馈。

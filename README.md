@@ -11,7 +11,7 @@
 [![downloads](https://img.shields.io/github/downloads/feSHt377/FuckBiliAds/total?color=00aeec)](https://github.com/feSHt377/FuckBiliAds/releases)
 [![last commit](https://img.shields.io/github/last-commit/feSHt377/FuckBiliAds?label=%E4%B8%8A%E6%AC%A1%E6%8F%90%E4%BA%A4&color=ff2d55)](https://github.com/feSHt377/FuckBiliAds/commits/main)
 [![xposed repo](https://img.shields.io/badge/Xposed%20Repo-listed-00aeec)](https://modules.lsposed.org/module/io.github.fesht377.biliads/)
-![host](https://img.shields.io/badge/host-9.24.0%20%2B%20HD%202.5.1-00aeec)
+![host](https://img.shields.io/badge/host-9.26.0%20%2B%20HD%202.5.1-00aeec)
 ![platform](https://img.shields.io/badge/platform-Android%208.0%2B-3ddc84)
 ![framework](https://img.shields.io/badge/LSPosed%20%2F%20LSPatch-API%20102-3ddc84)
 ![ai assisted](https://img.shields.io/badge/AI--assisted-development-f39c12)
@@ -83,6 +83,8 @@
 
 | 宿主 | 版本 | 状态 |
 |---|---|---|
+| 哔哩哔哩 | **9.26.0（9260100）** | ✅ 1.5.2 适配：暂停页 / 视频下方 / Compose 小视频 / 移动网络流量提示 / 主页推荐与漫画过滤；结构基于 9.26.0 dex 核对，9.26 真机持续回归 |
+| 哔哩哔哩 | **9.25.0（9250300）** | ✅ 1.5.2 适配：主页推荐与漫画过滤、新播放器广告拦截、小视频与流量提示；9.25 真机安装冒烟通过（1.4.7），最新版真机待回归 |
 | 哔哩哔哩 | **9.24.0（9240300）** | ✅ 1.4.5 实测：日常使用正常，无崩溃 |
 | 哔哩哔哩 | **9.23.0（9230300）** | ✅ 1.4.2 实测：注入、开屏拦截、竖屏小视频与分享标记清理正常，无崩溃 |
 | 哔哩哔哩 | **9.19.0** | ✅ 实测：主页 / 直播间 / 竖屏小视频正常；分享标记清理经 1.4.2 验证 |
@@ -93,6 +95,8 @@
 | 9.14 及更早、9.20–9.22 | — | ⚠️ 未验证 |
 
 - 9.23 宿主改了部分类名，「分享控制器」与「缓存开屏页创建」两个钩子失效，走既有兜底路径；实测分享标记清理与开屏拦截不受影响
+- 9.25 / 9.26 起播放页、小视频与流量提示迁移到 theseus2 / Compose 链路：1.5.x 已适配暂停页与 UnderPlayer 广告、Compose 小视频剔除与跳过、移动网络流量消耗提示，以及主页推荐 13 类推荐类型过滤（含漫画）；9.26 首页卡片改为 Gson 混淆字段，模块按 getter / 注解结构读取，不写死混淆类名
+- 9.26 卡片结构与播放页链路详见[9.26 兼容记录](docs/HOST_COMPAT_926.md)；主页推荐与标签过滤详见[主页过滤说明](docs/HOME_TAG_FILTER.md)
 - Android 8.0+（minSdk 26），Xposed API 102（LSPosed 2.2.1+ 或 LSPatch）
 - 模块包名 `io.github.fesht377.biliads`
 
@@ -103,6 +107,8 @@
 | [安装与使用](docs/USAGE.md) | 安装步骤、设置分组、日志、更新检查、已知限制 |
 | [构建与发布](docs/BUILD.md) | 本地构建、签名、CI 流程、模块仓库同步、目录结构 |
 | [小视频跳过原理](docs/STORY_SKIP.md) | 广告判定依据与剔除机制 |
+| [主页推荐与标签过滤](docs/HOME_TAG_FILTER.md) | 主页 13 类推荐类型、漫画判定、新旧宿主卡片结构与配置 |
+| [9.25 / 9.26 兼容记录](docs/HOST_COMPAT_926.md) | 新旧播放页、Compose 小视频、流量提示与首页卡片适配 |
 | [Xposed 模块仓库](https://modules.lsposed.org/module/io.github.fesht377.biliads/) | LSPosed 管理器内在线安装与更新 |
 
 ## AI 辅助开发声明
