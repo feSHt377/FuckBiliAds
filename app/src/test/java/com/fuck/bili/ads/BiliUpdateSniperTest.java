@@ -35,11 +35,13 @@ public class BiliUpdateSniperTest {
     }
 
     @Test
-    public void patchModeNoticeShowsOncePerModuleVersion() {
-        assertTrue(BiliUpdateSniper.shouldShowPatchNotice(0L, 10405));
-        assertFalse(BiliUpdateSniper.shouldShowPatchNotice(10405L, 10405));
-        assertTrue(BiliUpdateSniper.shouldShowPatchNotice(10405L, 10406));
-        assertFalse(BiliUpdateSniper.shouldShowPatchNotice(10406L, 10405));
+    public void patchModeNoticeShowsOnlyOnceEver() {
+        assertTrue(BiliUpdateSniper.shouldShowPatchNotice(0L));
+        assertFalse(BiliUpdateSniper.shouldShowPatchNotice(1L));
+        // A version code recorded by an older module version counts as shown.
+        assertFalse(BiliUpdateSniper.shouldShowPatchNotice(10405L));
+        assertFalse(BiliUpdateSniper.shouldShowPatchNotice(10501L));
+        assertFalse(BiliUpdateSniper.shouldShowPatchNotice(10600L));
     }
 
     @Test

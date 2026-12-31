@@ -104,9 +104,13 @@ public final class BiliUpdateSniper {
                 && frameworkName.toLowerCase(Locale.ROOT).contains("lspatch");
     }
 
-    /** True once per module version: the stored value must be lower than the current code. */
-    public static boolean shouldShowPatchNotice(long lastShownVersion, int currentVersion) {
-        return currentVersion > lastShownVersion;
+    /**
+     * True until the notice has been recorded once. Any positive stored value
+     * (including version codes written by older module versions) counts as
+     * already shown, so later module updates never show it again.
+     */
+    public static boolean shouldShowPatchNotice(long lastShownVersion) {
+        return lastShownVersion <= 0L;
     }
 
     public static void hook(ClassLoader classLoader) {

@@ -319,7 +319,7 @@ public final class FbaPrefs {
         putBoolean(KEY_HOST_UPDATE_LSPATCH, value);
     }
 
-    /** Last module versionCode that showed the LSPatch-mode notice. */
+    /** Marker for the LSPatch-mode notice: 0 = never shown, > 0 = already shown once. */
     public static long patchModeNoticeVersion() {
         return getLong(KEY_PATCH_MODE_NOTICE_VERSION, 0L);
     }

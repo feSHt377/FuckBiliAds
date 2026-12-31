@@ -537,12 +537,11 @@ public final class FbaSettings {
         cardHeader(context, box, t, "主页推荐",
                 "按推荐类型与标签/关键词剔除首页视频，剔除后自动补拉下一页");
 
-        final LinearLayout types = new LinearLayout(context);
-        types.setOrientation(LinearLayout.VERTICAL);
+        final LinearLayout types = collapsibleBody(context);
         final boolean typeEnabled = HomeTagFilterConfig.load().typeEnabled;
 
         box.addView(switchRow(context, "按类型过滤主页推荐",
-                "默认只屏蔽广告；漫画、番剧、直播等在下方按需勾选；修改后下拉刷新首页生效",
+                "默认只屏蔽广告；展开「屏蔽的推荐类型」按需勾选漫画、番剧、直播等；修改后下拉刷新首页生效",
                 typeEnabled, t, checked -> {
                     HomeTagFilterConfig.Snapshot current = HomeTagFilterConfig.load();
                     if (!HomeTagFilterConfig.saveTypes(checked, current.contentMask)) {
@@ -556,7 +555,8 @@ public final class FbaSettings {
         populateHomeContentOptions(context, t, types);
         setViewEnabled(types, typeEnabled);
         types.setAlpha(typeEnabled ? 1f : 0.45f);
-        box.addView(types);
+        box.addView(collapsible(context, t, "屏蔽的推荐类型",
+                HomeTagFilterConfig.typeSummary(), types));
 
         box.addView(actionRow(context, "按标签 / 关键词屏蔽首页视频",
                 HomeTagFilterConfig.summary(), t,
@@ -566,21 +566,14 @@ public final class FbaSettings {
 
     /** Type multi-select for the homepage filter (mirrors story contentFilterOptions). */
     private static void populateHomeContentOptions(Context context, Theme t, LinearLayout group) {
-        group.setPadding(dp(context, 16), dp(context, 8), dp(context, 16), dp(context, 4));
-
-        TextView title = new TextView(context);
-        title.setText("屏蔽的推荐类型");
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setTextColor(t.title);
-        group.addView(title);
+        group.setPadding(dp(context, 16), dp(context, 4), dp(context, 16), dp(context, 4));
 
         TextView hint = new TextView(context);
         hint.setText("广告默认屏蔽（与「广告拦截 → 主页信息流广告」联动）；其余类型按需开启。"
                 + "只剔除对应卡片，普通视频与未知新卡始终保留。");
         hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         hint.setTextColor(t.sub);
-        hint.setPadding(0, dp(context, 3), 0, dp(context, 4));
+        hint.setPadding(0, dp(context, 0), 0, dp(context, 4));
         group.addView(hint);
 
         HomeTagFilterConfig.Snapshot snapshot = HomeTagFilterConfig.load();
@@ -973,19 +966,21 @@ public final class FbaSettings {
     }
 
     /**
-     * Shows the LSPatch-mode notice once per module version. The version
+     * Shows the LSPatch-mode notice at most once ever (per host data). The
      * marker is written before the dialog is displayed, so dismissing it via
-     * back/outside still counts as seen.
+     * back/outside still counts as seen; later module updates keep the marker.
      */
     private static void maybeShowPatchModeNotice(final Context context) {
         if (!BiliUpdateSniper.shouldShowPatchNotice(
-                FbaPrefs.patchModeNoticeVersion(), BuildConfig.VERSION_CODE)) {
+                FbaPrefs.patchModeNoticeVersion())) {
             return;
         }
         if (!BiliUpdateSniper.isLspatchEnvironment(context)) {
             return;
         }
-        FbaPrefs.setPatchModeNoticeVersion(BuildConfig.VERSION_CODE);
+        // Any positive value means "already shown"; keeping the old key also
+        // migrates users who saw the notice under earlier module versions.
+        FbaPrefs.setPatchModeNoticeVersion(1L);
         boolean alreadyEnabled = FbaPrefs.hostUpdateLspatch();
         AlertDialog.Builder builder = new AlertDialog.Builder(context)
                 .setTitle("检测到 LSPatch 修补包模式");
@@ -1010,7 +1005,7 @@ public final class FbaSettings {
                     });
         }
         builder.show();
-        FbaLog.i("[PATCH-MODE] LSPatch 环境提示已显示，versionCode="
+        FbaLog.i("[PATCH-MODE] LSPatch 环境提示已显示（仅一次），versionCode="
                 + BuildConfig.VERSION_CODE);
     }
 
