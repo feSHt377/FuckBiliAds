@@ -63,9 +63,10 @@ LSPatch 模式确认修补包提示只弹一次。完整兼容说明与测试包
 
 ## 1.5.3-pre 人工测试清单（issue #10：平板 mineV2 设置入口）
 
-测试包：`FuckBiliAds-1.5.3-pre.apk`（versionCode 10503 / versionName 1.5.3-pre），
-来自 GitHub Actions run `52945787285`，正式证书签名；**未创建 Release，也未打 tag**。
-验证状态：仅静态结构核对、JVM 单测与本地编译通过，**尚未真机验证**。
+测试包：`FuckBiliAds-1.5.3.apk`（versionCode 10503 / versionName 1.5.3），
+已作为预发布 `v1.5.3-pre` 发布：<https://github.com/feSHt377/FuckBiliAds/releases/tag/v1.5.3-pre>，
+来自 GitHub Actions run `52946954523`，正式证书签名。
+验证状态：已收到平板真机实测反馈，mineV2 设置入口可正常显示；其余点击与三端回归项继续按下列清单验证。
 
 ### 重点验证：平板 / 宽屏 / 分屏 / 平行视界（mineV2）
 
