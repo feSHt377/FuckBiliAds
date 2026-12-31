@@ -47,9 +47,9 @@ public final class MineServiceEntry {
             HdMineServiceEntry.hook(classLoader);
             return;
         }
-        boolean router = true; // routing is handled by the direct click hook
         boolean page = hookMinePage(classLoader);
-        FbaRuntime.mark("设置入口", router && page);
+        boolean mineV2 = MineV2ServiceEntry.hook(classLoader);
+        FbaRuntime.mark("设置入口", page || mineV2);
     }
 
     private static boolean hookMinePage(ClassLoader classLoader) {

@@ -70,17 +70,23 @@ NativeHooks.hookAllMethods("Owner", Foo.class, "bar", body)    // 重载全挂
   附加信息用括号后缀（如 `（后%d条）`），不要另起一句。
 - 日志统一走 `FbaLog`，用方括号前缀分流：`[BOOT]`、`[HOOK INSTALL]`、`[HOOK REGISTRY]`、`[FILTER]`、`[UPDATE]`。
 
-### 3.1 跨端维护原则（手机版 / HD）
+### 3.1 跨端维护原则（手机版 V1 / 手机版平板 mineV2 / HD）
 
 **同一个面板、同一段功能只能有一份实现；只有"入口长在哪、怎么挂上去"按端分别维护。**
 
 | 层次 | 归属 | 例子 |
 |---|---|---|
 | 共享（唯一实现） | 与端无关的逻辑 | `FbaSettings`（设置面板）、`FbaPrefs`（开关）、`MineEntryCore`（菜单项构造、适配器取列表、`uri` 匹配、点击挂载）、`FbaLog` / `FbaRuntime` |
-| 端特定（可以分开） | 注入点定位、宿主结构差异 | `MineServiceEntry`（手机：`MenuGroup` 卡片）、`HdMineServiceEntry`（HD：左侧平铺列表 + 「更多服务」卡片） |
+| 端特定（可以分开） | 注入点定位、宿主结构差异 | `MineServiceEntry`（手机 V1：RecyclerView + `MenuGroup` 卡片）、`MineV2ServiceEntry`（手机平板/宽屏/平行视界：Compose + `MenuGroupV2` 状态与点击回调）、`HdMineServiceEntry`（HD：左侧平铺列表 + 「更多服务」卡片） |
 
-- 新增端 = 新增一个"入口策略"并注册到 `MineServiceEntry.hook` 的分派里（现在按 `Host.isHd()` 分流），
-  **不是**把已有入口类复制一份改类名。
+- **三端入口必须始终同时维护**：手机版 V1、手机版宽屏/平板 `mineV2`、HD 三端的
+  「我的 → 更多服务 → FuckBiliAds」设置入口都要能显示并点击打开设置。
+- **每次做宿主新版本兼容（9.24/9.25/9.26…）时，必须检查三端入口的可用性**，不能只保证当前
+  测试机所走的一端：手机竖屏走 V1，平板/分屏/平行视界可能被宿主的 `dd.wide_mine_v2`
+  重定向到 `mineV2`，HD 包名走 HD 入口。涉及「我的」页/菜单模型的改动要在单测或发布前检查中
+  覆盖对应结构匹配；缺少某端真机时至少保留结构单测并明确标注未真机验证。
+- 新增端 = 新增一个"入口策略"并注册到 `MineServiceEntry.hook` 的分派里（现在按 `Host.isHd()` 分流，
+  手机版同时安装 V1 与 `MineV2ServiceEntry`），**不是**把已有入口类复制一份改类名。
 - 判断标准：两处代码有 80% 相同就必须抽到共享层；复制粘贴出来的第二份会各自腐烂——
   HD 入口就是这么来的：整套逻辑复制后，`view instanceof RecyclerView` 这条在模块与宿主
   类身份不同时永远为 false，bug 在复制品里藏了三个版本才被发现。
