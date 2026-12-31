@@ -28,7 +28,7 @@ public final class HomeTagFilterSettings {
         panel.setPadding(padding, dp(context, 8), padding, dp(context, 12));
 
         Switch enabled = new Switch(context);
-        enabled.setText("启用首页标签屏蔽");
+        enabled.setText("启用标签 / 关键词屏蔽");
         enabled.setPadding(0, dp(context, 12), 0, dp(context, 12));
         enabled.setChecked(HomeTagFilterConfig.load().enabled);
         panel.addView(enabled, rowParams());
@@ -43,7 +43,7 @@ public final class HomeTagFilterSettings {
         });
 
         TextView hint = new TextView(context);
-        hint.setText("按每个视频的标签剔除首页推荐流中的卡片，任一规则命中即隐藏整张卡片。\n"
+        hint.setText("独立于「主页推荐 → 按类型过滤主页推荐」；按每个视频的标签剔除首页推荐流中的卡片，任一规则命中即隐藏整张卡片。\n"
                 + "· 完全匹配：标签文字与规则完全一致（忽略首尾空格和英文大小写）。\n"
                 + "· 包含关键字：标签文字包含规则即可命中，例如关键字“游戏”可命中“手机游戏”。\n"
                 + "· 标签来源：卡片上显示的推荐/角标文字（如“竖屏”），以及视频内容标签（tag、ai_tags、creation_tags、general_tags、ip_tags、topic、sub_topic）。\n"
@@ -64,7 +64,7 @@ public final class HomeTagFilterSettings {
         Runnable refresh = () -> renderRules(context, rows);
         add.setOnClickListener(v -> editRule(context, -1, refresh));
         refresh.run();
-        new AlertDialog.Builder(context).setTitle("首页标签屏蔽")
+        new AlertDialog.Builder(context).setTitle("标签 / 关键词屏蔽")
                 .setView(panel).setPositiveButton("完成", null).show();
     }
 

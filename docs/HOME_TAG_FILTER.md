@@ -123,3 +123,78 @@ PegasusFragment
 `player_preload/qn_feature` 解析、URL 编码查询参数、破损输入容错、完全匹配/包含关键字/
 大小写、空规则校验、迷你 JSON 解析（嵌套、转义、Unicode）、占位卡片识别。
 总计 19 个测试套件 93 项全部通过。
+
+## 6. 主页推荐类型过滤（1.6.0，issue #13 起）
+
+### 6.1 新老宿主结构核对（9.23 / 9.25 / 9.26）
+
+- 三版的 Pegasus 列表结构均可被 `HomeTagFilter` 现有结构匹配命中：
+  - 9.23：`PegasusViewModel.getState() -> pg02.a -> mfg0`；
+  - 9.25：`getState() -> us12.a -> g0h0`；
+  - 9.26：`getState() -> ma22.a -> c5h0`。
+  三者均为 `List` + `boolean` + 两个 `Function1` 字段，四参构造器
+  `(List, Function1, Function1, boolean)` 与静态 11 参 `PegasusViewModel.I1` 桥均一致。
+  注意 `work/reverse/dex` 实际是 9.25 样本，9.23 样本在 `work/reverse/dex923`；9.26 在
+  `work/reverse/v926/dex`。
+- 9.26 首页元素不是 `BasicIndexItem`，而是实现 `BasePegasusData` 的 Gson 类（`ihm2` 双列、
+  `tx21` 单列、`mb4` 广告卡等），三版统一通过 getter/JSON 名字段读取 `card_type`、`goto`、
+  `card_goto`、`uri`、`ad_info`、`cm_info`、`is_ad`、`rcmd_reason_style` 等；
+  模块不依赖任何混淆类名。
+- `BiliGsonLobotomy` 仍会 hook `mb4` 的 String getter；广告卡先按 `getBizType()==AD` /
+  `getAdInfo()!=null` 判定，不能依赖被改成 `unknown` 的 `cardGoto/cardType`。
+  `BiliGsonLobotomy` 现在运行时检查 `FbaPrefs.blockFeed()`，关闭主页广告后不再改写标识。
+
+### 6.2 漫画卡判定（issue #13）
+
+- 9.25 / 9.26 的漫画推荐卡走标准双列 `small_cover_v2` holder，宿主显式分支是顶层
+  `goto == "comic"`（9.26 `jhm2.onBindViewHolder`、9.25 `hzl2.onBindViewHolder` 均比较
+  `getGoTo()` 与 `"comic"`）。
+- 兜底：外层 URI 的 scheme+host+path 精确匹配 `bilibili|activity://comic/...` 或
+  `https://manga.bilibili.com/...`；旧版无 `goto=comic` 时再读取样式角标
+  `rcmd_reason_style` / `badge_style` 等的 `text`，**精确等于**「漫画」或「漫畫」。
+- 防误判：不使用标题/UP 名/内容标签（`tag`、`tags`、`player_preload` 的 `tag/ai_tags/...`）
+  判定漫画；若 `goto/cardGoto` 是 `av/live/bangumi/pgc/article/picture/...` 等明确非漫画类型，
+  不采用角标兜底。`small_cover_v10` 不做单独漫画判据（可能是其他无统计小封面卡变体）。
+
+### 6.3 推荐类型位与判据
+
+`HomeContentFilter` 提供 13 个位，`DEFAULT_MASK = AD`（只有广告默认屏蔽）：
+
+| 位 | 中文 | 主判据（字段/URI） |
+|---|---|---|
+| `AD` | 广告 | `getBizType()==AD`、`adInfo/cmInfo`、`isAd/isAdLoc`、`cardType=cm_*/ad_*`、`cardGoto=av_ad/ad_ugc` |
+| `MANGA` | 漫画 | `goto=comic`、`comic/manga` URI、精确「漫画」角标 |
+| `PGC` | 番剧 / 影视 | `goto/cardGoto=bangumi/pgc/ogv/bangumi_rcmd`、`cardType=ogv_small_cover`、`bilibili://bangumi` / `pgc` |
+| `LIVE` | 直播 | `goto/cardGoto=live`、`bilibili://live/` |
+| `COURSE` | 课程 | `goto=ketang`、`cheese`/`ketang` URI、`bilibili://cheese/` |
+| `ARTICLE` | 专栏 / 文章 | `goto=article/article_s`、`bilibili://article/` / `/read/` |
+| `OPUS` | 动态 / 图文 | `goto=opus/dynamic/picture`、`bilibili://opus/` / `dynamic/` |
+| `TOPIC` | 话题 / 活动 / 专题 | `goto=topic/special/special_s/activity/hot_card`、`hot_topic_list`、活动/专题路由 |
+| `GAME` | 游戏 | `goto=game/game_center`、`bilibili://game/` / `game_center/` |
+| `MALL` | 会员购 / 商城 | `goto=mall`、`bilibili://mall/` |
+| `COLLECTION` | UP主 / 合集 / 榜单卡 | `cardType=up_rcmd_cover/up_small_cover/multi_item*/two_item_h_v1/three_item_*/rcmd_one_item/popular_top_entrance` |
+| `STORY` | 竖屏 / 小视频 | `goto=vertical_av/vertical_preview_*/story_item/ai_story`、`cardType=story_item/story_v2`、`bilibili://story/` |
+| `BANNER` | 横幅 / Banner | `goto=banner`、`cardType=banner_* / overseas_banner* / top_stick` |
+
+普通 `goto=av` / `ugc` 视频、辅助/占位卡（`footer_*`、`pull_down_tip_*`、`dislike_*`、`select`、
+`notify_tunnel_*` 等）与未知新卡始终保留。类型与标签同时命中时只移除一次、只计一次补拉空位。
+
+### 6.4 配置与设置页
+
+- 沿用 `fuck_bili_ads_home_tag_filter`：
+  - 旧键 `enabled` / `rules_json` 保留，原标签/关键词规则不变；
+  - 新增 `type_enabled`（默认 `true`）与 `content_mask`（默认 `1` = 仅广告）；
+  - 旧两参 `save(enabled, rules)` 保留并保留类型设置；新增 `saveTypes` 两参/四参 `save`，
+    `Snapshot.tagsActive()/typesActive()/active()` 分别判断标签/类型/任一激活。
+- 设置面板新增独立「主页推荐」分区（仅手机版）：总开关「按类型过滤主页推荐」+ 13 类复选
+  + 「按标签 / 关键词屏蔽首页视频」入口；原「界面与手势」里的标签入口已移入该分区。
+- 广告复选框与 `FbaPrefs.blockFeed()` 联动；`blockFeed=false` 时列表层不会删除广告。
+  自动补拉复用原 `pendingRemovals / MAX_REFILL_PAGES=3` 状态机。
+- 日志：`[TAG] 首页按类型/标签剔除 N 条: 类型「漫画」 ← 标题…`。
+
+### 6.5 验证
+
+- `HomeContentFilterTest`（新增 11 项）：漫画 goto/URI/角标兜底、防标题/内容标签/普通视频 URI
+  误判、广告优先级与全部标记、混淆注解字段与 getter 改写兜底、13 类结构判据、默认掩码与标签、
+  未知卡保留。
+- 全量单测见本次提交说明；9.26 真机尚未验证（本机无设备）。

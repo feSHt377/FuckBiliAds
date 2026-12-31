@@ -3,6 +3,7 @@ package com.fuck.bili.ads;
 import com.fuck.bili.ads.core.NativeHooks;
 import com.fuck.bili.ads.core.Reflect;
 import com.fuck.bili.ads.ui.FbaLog;
+import com.fuck.bili.ads.ui.FbaPrefs;
 
 import java.lang.reflect.Method;
 
@@ -27,6 +28,9 @@ public class BiliGsonLobotomy {
                 }
                 NativeHooks.hook("BiliGsonLobotomy." + method.getName(), method, chain -> {
                     Object result = chain.proceed();
+                    if (!FbaPrefs.blockFeed()) {
+                        return result;
+                    }
                     if (!(result instanceof String)) {
                         return result;
                     }

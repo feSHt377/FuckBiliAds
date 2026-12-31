@@ -36,6 +36,8 @@ import android.widget.Toast;
 import com.fuck.bili.ads.BuildConfig;
 import com.fuck.bili.ads.BiliBottomNavSniper;
 import com.fuck.bili.ads.BiliUpdateSniper;
+import com.fuck.bili.ads.HomeContentFilter;
+import com.fuck.bili.ads.HomeTagMatcher;
 import com.fuck.bili.ads.core.Host;
 import com.fuck.bili.ads.settings.HomeTagFilterConfig;
 import com.fuck.bili.ads.settings.HomeTagFilterSettings;
@@ -198,6 +200,7 @@ public final class FbaSettings {
             addCard(content, context, adCard);
 
             if (!Host.isHd()) {
+                addCard(content, context, homeRecommendCard(context, theme));
                 addCard(content, context, storyCard(context, theme));
             }
 
@@ -226,11 +229,6 @@ public final class FbaSettings {
                         FbaPrefs.setHomeHideGameCenter(checked);
                         promptRestart(context, "右上角游戏中心入口");
                     }));
-            if (!Host.isHd()) {
-                gestureCard.addView(actionRow(context, "按标签屏蔽首页视频",
-                        HomeTagFilterConfig.summary(), theme,
-                        v -> HomeTagFilterSettings.show(context)));
-            }
             gestureCard.addView(switchRow(context, "长按复制简介",
                     "关闭后长按简介不再复制，连宿主的「已复制」提示一并屏蔽",
                     FbaPrefs.descCopy(), theme,
@@ -528,6 +526,102 @@ public final class FbaSettings {
             FbaLog.i("pref 剔除时显示提示 = " + value);
         });
         return box;
+    }
+
+    /**
+     * Homepage recommendation filter: type checkboxes (ads on by default),
+     * plus the entry to the existing tag/keyword rule editor.
+     */
+    private static View homeRecommendCard(Context context, final Theme t) {
+        LinearLayout box = card(context, t);
+        cardHeader(context, box, t, "主页推荐",
+                "按推荐类型与标签/关键词剔除首页视频，剔除后自动补拉下一页");
+
+        final LinearLayout types = new LinearLayout(context);
+        types.setOrientation(LinearLayout.VERTICAL);
+        final boolean typeEnabled = HomeTagFilterConfig.load().typeEnabled;
+
+        box.addView(switchRow(context, "按类型过滤主页推荐",
+                "默认只屏蔽广告；漫画、番剧、直播等在下方按需勾选；修改后下拉刷新首页生效",
+                typeEnabled, t, checked -> {
+                    HomeTagFilterConfig.Snapshot current = HomeTagFilterConfig.load();
+                    if (!HomeTagFilterConfig.saveTypes(checked, current.contentMask)) {
+                        Toast.makeText(context, "保存失败，请检查存储空间", Toast.LENGTH_SHORT).show();
+                    } else {
+                        setViewEnabled(types, checked);
+                        types.setAlpha(checked ? 1f : 0.45f);
+                        HomeTagMatcher.clearCache();
+                    }
+                }));
+        populateHomeContentOptions(context, t, types);
+        setViewEnabled(types, typeEnabled);
+        types.setAlpha(typeEnabled ? 1f : 0.45f);
+        box.addView(types);
+
+        box.addView(actionRow(context, "按标签 / 关键词屏蔽首页视频",
+                HomeTagFilterConfig.summary(), t,
+                v -> HomeTagFilterSettings.show(context)));
+        return box;
+    }
+
+    /** Type multi-select for the homepage filter (mirrors story contentFilterOptions). */
+    private static void populateHomeContentOptions(Context context, Theme t, LinearLayout group) {
+        group.setPadding(dp(context, 16), dp(context, 8), dp(context, 16), dp(context, 4));
+
+        TextView title = new TextView(context);
+        title.setText("屏蔽的推荐类型");
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setTextColor(t.title);
+        group.addView(title);
+
+        TextView hint = new TextView(context);
+        hint.setText("广告默认屏蔽（与「广告拦截 → 主页信息流广告」联动）；其余类型按需开启。"
+                + "只剔除对应卡片，普通视频与未知新卡始终保留。");
+        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        hint.setTextColor(t.sub);
+        hint.setPadding(0, dp(context, 3), 0, dp(context, 4));
+        group.addView(hint);
+
+        HomeTagFilterConfig.Snapshot snapshot = HomeTagFilterConfig.load();
+        for (final int bit : HomeContentFilter.TYPES) {
+            CheckBox check = new CheckBox(context);
+            check.setText(HomeContentFilter.label(bit) + "  ·  " + HomeContentFilter.example(bit));
+            check.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            check.setTextColor(t.title);
+            check.setButtonTintList(ColorStateList.valueOf(ACCENT));
+            check.setPadding(dp(context, 4), dp(context, 5), dp(context, 4), dp(context, 5));
+            if (bit == HomeContentFilter.AD) {
+                check.setChecked(FbaPrefs.blockFeed());
+            } else {
+                check.setChecked((snapshot.contentMask & bit) != 0);
+            }
+            check.setOnCheckedChangeListener((button, checked) -> {
+                HomeTagFilterConfig.Snapshot current = HomeTagFilterConfig.load();
+                int mask = current.contentMask;
+                mask = checked ? (mask | bit) : (mask & ~bit);
+                if (!HomeTagFilterConfig.saveTypes(current.typeEnabled, mask)) {
+                    Toast.makeText(context, "保存失败，请检查存储空间", Toast.LENGTH_SHORT).show();
+                } else {
+                    if (bit == HomeContentFilter.AD) {
+                        FbaPrefs.setBlockFeed(checked);
+                    }
+                    HomeTagMatcher.clearCache();
+                    FbaLog.i("pref 主页屏蔽类型 = " + HomeContentFilter.labels(mask));
+                }
+            });
+            group.addView(check);
+        }
+    }
+
+    private static void setViewEnabled(View view, boolean enabled) {
+        view.setEnabled(enabled);
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                setViewEnabled(group.getChildAt(i), enabled);
+            }
+        }
     }
 
     /** 高亮行：浅色底 + 左侧强调色竖条，用于「容易被忽略但可关闭」的开关。 */

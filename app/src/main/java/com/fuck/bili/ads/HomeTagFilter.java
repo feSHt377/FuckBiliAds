@@ -8,6 +8,7 @@ import com.fuck.bili.ads.core.NativeHooks;
 import com.fuck.bili.ads.core.Reflect;
 import com.fuck.bili.ads.settings.HomeTagFilterConfig;
 import com.fuck.bili.ads.ui.FbaLog;
+import com.fuck.bili.ads.ui.FbaPrefs;
 
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Constructor;
@@ -266,7 +267,13 @@ public final class HomeTagFilter {
         } catch (Throwable t) {
             return false;
         }
-        if (!snapshot.active()) {
+        int typeMask = snapshot.typeEnabled ? snapshot.contentMask : 0;
+        if (FbaPrefs.blockFeed()) {
+            typeMask |= HomeContentFilter.AD;
+        } else {
+            typeMask &= ~HomeContentFilter.AD;
+        }
+        if (!snapshot.tagsActive() && typeMask == 0) {
             synchronized (LOCK) {
                 resetStateLocked();
             }
@@ -276,8 +283,14 @@ public final class HomeTagFilter {
         int removed = 0;
         String summary = "";
         for (Object item : source) {
-            String matched = HomeTagMatcher.firstMatch(item, snapshot);
-            if (matched == null) {
+            if (HomeTagMatcher.isAuxiliaryCard(item)) {
+                kept.add(item);
+                continue;
+            }
+            int matchedBit = typeMask != 0 ? HomeContentFilter.match(item, typeMask) : 0;
+            String matchedTag = matchedBit == 0
+                    ? HomeTagMatcher.firstMatch(item, snapshot) : null;
+            if (matchedBit == 0 && matchedTag == null) {
                 kept.add(item);
                 continue;
             }
@@ -287,7 +300,11 @@ public final class HomeTagFilter {
                 if (summary.length() > 0) {
                     summary += "；";
                 }
-                summary += "标签「" + matched + "」";
+                if (matchedBit != 0) {
+                    summary += "类型「" + HomeContentFilter.label(matchedBit) + "」";
+                } else {
+                    summary += "标签「" + matchedTag + "」";
+                }
                 if (title != null && !title.trim().isEmpty()) {
                     summary += " ← " + clip(title.trim(), 18);
                 }
@@ -296,6 +313,7 @@ public final class HomeTagFilter {
         int contentCards = HomeTagMatcher.countContentCards(kept);
         boolean footer = HomeTagMatcher.hasLoadingFooter(source);
         boolean schedule = false;
+        int timeoutGeneration = -1;
         synchronized (LOCK) {
             boolean responseArrived = sAwaitingResponse && !footer;
             if (responseArrived) {
@@ -309,6 +327,7 @@ public final class HomeTagFilter {
             } else if (!sAwaitingResponse && footer) {
                 // The host's own scroll listener started a load-more.
                 sAwaitingResponse = true;
+                timeoutGeneration = ++sGeneration;
             }
             sDisplayedCards = contentCards;
             if (removed > 0) {
@@ -329,10 +348,13 @@ public final class HomeTagFilter {
             }
         }
         if (removed > 0) {
-            FbaLog.i(TAG + " 首页按标签屏蔽 " + removed + " 条: " + summary);
+            FbaLog.i(TAG + " 首页按类型/标签剔除 " + removed + " 条: " + summary);
         }
         if (schedule) {
             scheduleRefill(REFILL_DELAY_MS);
+        }
+        if (timeoutGeneration >= 0) {
+            scheduleResponseTimeout(timeoutGeneration);
         }
         if (removed == 0) {
             return false;
@@ -440,6 +462,11 @@ public final class HomeTagFilter {
             return;
         }
         final int expected = generation;
+        scheduleResponseTimeout(expected);
+    }
+
+    /** Bounds every awaiting-response window, including host-initiated load-more. */
+    private static void scheduleResponseTimeout(final int expected) {
         Handler handler;
         synchronized (LOCK) {
             handler = handlerLocked();

@@ -49,7 +49,10 @@ public final class HomeTagMatcher {
             "rcmd_reason_style",
             "rcmd_reason_style_2",
             "rcmd_reason_style_3",
+            "sub_rcmd_reason",
+            "bottom_rcmd_reason",
             "left_bottom_rcmd_reason_style",
+            "left_cover_badge_new_style",
             "off_badge_style",
             "cover_badge_style"
     ));
@@ -69,7 +72,7 @@ public final class HomeTagMatcher {
      * Returns the first tag of {@code card} matched by a rule, or {@code null}.
      */
     public static String firstMatch(Object card, HomeTagFilterConfig.Snapshot snapshot) {
-        if (card == null || snapshot == null || !snapshot.active()) {
+        if (card == null || snapshot == null || !snapshot.tagsActive()) {
             return null;
         }
         for (String tag : tagsOf(card)) {
@@ -94,7 +97,7 @@ public final class HomeTagMatcher {
         }
         List<String> collected = new ArrayList<>();
         try {
-            collectStyleTexts(card, collected);
+            collectStyleTexts(card, collected, true);
         } catch (Throwable ignored) {
             // A malformed card must never break feed rendering.
         }
@@ -122,6 +125,33 @@ public final class HomeTagMatcher {
         return tags;
     }
 
+    /**
+     * Visible badge / recommendation-reason texts only (never content tags or
+     * player_preload tags). Used by {@link HomeContentFilter} for the exact
+     * "漫画" badge fallback so that a video discussing manga is not hidden.
+     */
+    public static String[] styleTextsOf(Object card) {
+        if (card == null) {
+            return new String[0];
+        }
+        List<String> collected = new ArrayList<>();
+        try {
+            collectStyleTexts(card, collected, false);
+        } catch (Throwable ignored) {
+            // ignore malformed style objects
+        }
+        LinkedHashSet<String> unique = new LinkedHashSet<>();
+        for (String text : collected) {
+            if (text != null) {
+                String trimmed = text.trim();
+                if (!trimmed.isEmpty()) {
+                    unique.add(trimmed);
+                }
+            }
+        }
+        return unique.toArray(new String[0]);
+    }
+
     /** Drops cached tag arrays; used when rules change if a refresh is not yet done. */
     public static void clearCache() {
         synchronized (CACHE) {
@@ -131,7 +161,7 @@ public final class HomeTagMatcher {
 
     // --------------------------------------------------------- visible badges
 
-    private static void collectStyleTexts(Object card, List<String> out) {
+    private static void collectStyleTexts(Object card, List<String> out, boolean includeDirectTags) {
         for (Class<?> current = card.getClass();
              current != null && current != Object.class;
              current = current.getSuperclass()) {
@@ -144,7 +174,8 @@ public final class HomeTagMatcher {
                     continue;
                 }
                 boolean style = STYLE_FIELD_NAMES.contains(name);
-                boolean directTag = "tag".equals(name) || "tags".equals(name);
+                boolean directTag = includeDirectTags
+                        && ("tag".equals(name) || "tags".equals(name));
                 if (!style && !directTag) {
                     continue;
                 }
