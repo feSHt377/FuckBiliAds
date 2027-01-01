@@ -27,13 +27,13 @@ jobs:
       # fetch-depth: 0 + fetch-tags: true —— release 正文与模块仓库备注要读 tag 注释；
       # checkout 默认对触发 ref 用 --no-tags，浅/深克隆都可能读成空。
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           fetch-tags: true
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
@@ -47,7 +47,7 @@ jobs:
           sdkmanager --list_installed 2>/dev/null | head -n 30 || true
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Resolve versions
         id: ver
@@ -126,7 +126,7 @@ jobs:
           "$apksigner" verify --print-certs "$apk"
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: FuckBiliAds-${{ steps.ver.outputs.name }}
           path: FuckBiliAds-${{ steps.ver.outputs.name }}.apk
